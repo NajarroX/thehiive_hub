@@ -1,0 +1,2308 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<title>LIQUID · VJ GENERATOR · REMOTE</title>
+<script src="https://unpkg.com/peerjs@1.5.0/dist/peerjs.min.js"></script>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{width:100%;height:100%;overflow:hidden;background:#000;}
+  body{
+    font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    color:#dff6ff; -webkit-font-smoothing:antialiased;
+    user-select:none; touch-action:none;
+  }
+  body.hud-hidden { cursor:none; }
+  #cv{position:fixed;inset:0;display:block;width:100%;height:100%;}
+  body.role-controller #cv{ display:none; }
+
+  .ui{
+    position:fixed; z-index:10; pointer-events:none;
+    transition:opacity .35s ease, transform .35s ease;
+    visibility:visible;
+    text-shadow:0 0 12px rgba(0,0,0,.95), 0 0 3px rgba(0,0,0,.95);
+  }
+  .ui.hidden{
+    opacity:0 !important;
+    visibility:hidden !important;
+    transform:translateY(6px);
+    transition:opacity .35s ease, transform .35s ease, visibility 0s linear .35s !important;
+  }
+
+  body.role-viewer .ui:not(#roomBadge),
+  body.role-controller .ui:not(#roomBadge) { display:none; }
+
+  #top{top:22px; left:24px; display:flex; flex-direction:column; gap:6px;}
+  #title{font-size:13px; letter-spacing:.42em; font-weight:600; color:#7fe9ff; opacity:.95;}
+  #title span{color:#ff4d9d;}
+  #status{font-size:11px; line-height:1.65; letter-spacing:.11em; color:#9ad8e8; opacity:.88;}
+  #status b{color:#fff;font-weight:600;}
+  #status i{color:#ff9ecb;font-style:normal;}
+  #status .off{color:#ff5e7e;font-style:normal;}
+
+  #meters{top:22px; right:24px; display:flex; flex-direction:column; align-items:flex-end; gap:5px; font-size:9px; letter-spacing:.18em; color:#78c8dd;}
+  .meter{display:flex; align-items:center; gap:8px;}
+  .bar{width:88px;height:3px;background:rgba(120,200,221,.16);border-radius:2px;overflow:hidden;}
+  .bar i{display:block;height:100%;width:0%;border-radius:2px;
+         background:linear-gradient(90deg,#00e5ff,#7c4dff,#ff2d95);
+         transition:width .04s linear;}
+  .mlabel{width:38px;text-align:right;opacity:.65}
+
+  #help{bottom:22px; left:24px; display:grid; grid-template-columns:auto auto; gap:3px 24px; font-size:10px; letter-spacing:.07em; color:#8fc4d6; opacity:.78;}
+  #help div{white-space:nowrap;}
+  #help kbd{
+    display:inline-block; min-width:15px; padding:1px 5px; margin-right:5px;
+    border:1px solid rgba(143,196,214,.35); border-radius:3px;
+    font:inherit; font-size:9px; color:#dff6ff; text-align:center;
+    background:rgba(143,196,214,.08);
+  }
+  #help .alt{opacity:.5;font-size:9px;margin-left:2px}
+
+  #audioMode{bottom:22px; right:24px; font-size:10px; letter-spacing:.2em; color:#78c8dd; opacity:.85; text-align:right; line-height:1.7;}
+  #audioMode b{color:#ff9ecb;font-weight:600}
+
+  #roomBadge{
+    position:fixed; top:calc(env(safe-area-inset-top,0px) + 14px);
+    left:50%; transform:translateX(-50%); z-index:30;
+    display:flex; align-items:center; gap:10px;
+    background:rgba(0,0,0,.74); border:1.5px solid #ff4d9d;
+    padding:7px 14px; border-radius:6px;
+    font-size:10px; letter-spacing:.28em; color:#ffb9d8;
+    box-shadow:0 0 18px rgba(255,77,157,.4);
+    backdrop-filter:blur(4px);
+    pointer-events:auto;
+    transition:opacity .35s ease, transform .35s ease, visibility .35s;
+  }
+  #roomBadge.hidden{
+    opacity:0 !important;
+    visibility:hidden !important;
+    transform:translate(-50%, -6px) !important;
+    pointer-events:none;
+    transition:opacity .35s ease, transform .35s ease, visibility 0s linear .35s;
+  }
+  #roomBadge .rb-label{ opacity:.65; }
+  #roomBadge .rb-code{ font-weight:700; font-size:13px; color:#fff; letter-spacing:.35em; }
+  #roomBadge .rb-status{ display:inline-block; width:8px; height:8px; border-radius:50%;
+                        background:#ff3b6b; box-shadow:0 0 8px #ff3b6b; }
+  #roomBadge .rb-status.online{ background:#00ffa3; box-shadow:0 0 8px #00ffa3; }
+  #roomBadge .rb-role{ font-size:9px; opacity:.55; }
+
+  /* ============ HOST TOAST ============ */
+  #hostToast{
+    position:fixed; left:50%; bottom:110px; transform:translateX(-50%);
+    background:rgba(0,0,0,.94);
+    border:2px solid #00e5ff;
+    color:#7fe9ff;
+    padding:20px 34px;
+    border-radius:12px;
+    font-size:14px;
+    letter-spacing:.22em;
+    z-index:9999;
+    text-align:center;
+    box-shadow:0 0 40px rgba(0,229,255,.6), inset 0 0 24px rgba(0,229,255,.12);
+    cursor:pointer;
+    user-select:none;
+    max-width:85vw;
+    font-family:ui-monospace, Menlo, Consolas, monospace;
+    font-weight:600;
+    transition:opacity .35s ease;
+    pointer-events:auto;
+    opacity:0;
+  }
+  #hostToast.show{ opacity:1; }
+
+  .screen{
+    position:fixed; inset:0; z-index:60;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:radial-gradient(circle at 50% 35%, #0a1522 0%, #000 75%);
+    padding:20px; gap:14px; text-align:center;
+  }
+  .screen.hidden{ display:none !important; }
+  .screen h1{ font-size:15px; letter-spacing:.5em; color:#7fe9ff; margin-bottom:6px; text-shadow:0 0 14px rgba(127,233,255,.5); }
+  .screen h1 span{ color:#ff4d9d; text-shadow:0 0 14px rgba(255,77,157,.6); }
+  .screen .subtitle{ font-size:9px; letter-spacing:.35em; color:#4fb6d6; opacity:.7; margin-bottom:22px; }
+  .screen h2{ font-size:11px; letter-spacing:.35em; color:#ff9ecb; margin-bottom:14px; }
+
+  .role-btn{
+    width:min(78vw,320px); padding:18px 14px;
+    background:rgba(0,20,30,.7); border:1.5px solid #00e5ff;
+    color:#7fe9ff; font:inherit; font-size:12px; letter-spacing:.28em;
+    border-radius:8px; cursor:pointer;
+    box-shadow:0 0 18px rgba(0,229,255,.25), inset 0 0 12px rgba(0,229,255,.08);
+    transition:all .18s ease;
+  }
+  .role-btn:hover, .role-btn:active{
+    background:rgba(0,229,255,.14); color:#fff;
+    box-shadow:0 0 26px rgba(0,229,255,.55), inset 0 0 18px rgba(0,229,255,.18);
+  }
+  .role-btn.pink{ border-color:#ff4d9d; color:#ffb9d8;
+                  box-shadow:0 0 18px rgba(255,77,157,.25), inset 0 0 12px rgba(255,77,157,.08); }
+  .role-btn.pink:hover, .role-btn.pink:active{
+    background:rgba(255,77,157,.14); color:#fff;
+    box-shadow:0 0 26px rgba(255,77,157,.55), inset 0 0 18px rgba(255,77,157,.18);
+  }
+  .role-btn small{ display:block; margin-top:6px; font-size:8px; letter-spacing:.2em; opacity:.55; }
+
+  #codeInput{
+    width:min(78vw,300px); padding:16px; text-align:center;
+    background:#000; border:1.5px solid #ff4d9d; color:#fff;
+    font:inherit; font-size:22px; letter-spacing:.45em; font-weight:700;
+    border-radius:8px; outline:none;
+    box-shadow:0 0 22px rgba(255,77,157,.35), inset 0 0 12px rgba(255,77,157,.15);
+    text-transform:uppercase;
+  }
+  #codeInput::placeholder{ color:#553344; letter-spacing:.2em; font-size:14px; font-weight:400; }
+  #joinErr{ font-size:10px; color:#ff5e7e; min-height:14px; letter-spacing:.15em; }
+  #joinLoading{ font-size:10px; color:#7fe9ff; min-height:14px; letter-spacing:.2em; opacity:.85; }
+
+  .mini-link{
+    background:none; border:none; color:#4fb6d6; font:inherit;
+    font-size:9px; letter-spacing:.25em; cursor:pointer; margin-top:8px;
+    text-decoration:underline; opacity:.7;
+  }
+  .mini-link:hover{ opacity:1; color:#7fe9ff; }
+
+  /* ============ CONTROLLER UI ============ */
+  #controllerUI{
+    position:fixed; inset:0; z-index:40;
+    display:none; flex-direction:column;
+    background:linear-gradient(180deg,#04070c 0%,#000 100%);
+    padding:calc(env(safe-area-inset-top,0px) + 10px) 10px calc(env(safe-area-inset-bottom,0px) + 18px);
+    gap:10px; overflow-y:auto;
+    font-size:10px; letter-spacing:.1em;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+  }
+  body.role-controller #controllerUI{ display:flex; }
+
+  .ctrl-head{
+    position: sticky; top: 0; z-index: 5;
+    display:flex; justify-content:space-between; align-items:center;
+    padding:8px 12px; border:1px solid rgba(255,77,157,.45);
+    background:rgba(8,12,22,.96); border-radius:6px;
+    font-size:9px; letter-spacing:.28em; color:#ffb9d8;
+    backdrop-filter: blur(6px);
+  }
+  .ctrl-head .dot{ display:inline-block; width:7px; height:7px; border-radius:50%;
+                   background:#ff3b6b; box-shadow:0 0 6px #ff3b6b; margin-right:6px; vertical-align:middle;}
+  .ctrl-head .dot.online{ background:#00ffa3; box-shadow:0 0 6px #00ffa3; }
+  .ctrl-head b{ color:#fff; letter-spacing:.35em; font-size:11px; }
+
+  .ctrl-section{ display:flex; flex-direction:column; gap:6px; }
+  .ctrl-section-title{
+    font-size:9px; letter-spacing:.32em; color:#4fb6d6; opacity:.78;
+    padding:2px 2px 0; display:flex; justify-content:space-between;
+  }
+
+  .mode-row{ display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
+  .mode-btn{
+    padding:10px 2px; background:rgba(0,30,40,.6);
+    border:1.5px solid rgba(0,229,255,.35);
+    color:#7fe9ff; font:inherit; font-size:8.5px; letter-spacing:.06em;
+    border-radius:6px; cursor:pointer; text-align:center;
+    transition:all .12s ease;
+    line-height:1.35;
+    touch-action: manipulation;
+    min-height: 48px;
+  }
+  .mode-btn .num{ display:block; font-size:13px; font-weight:700; color:#fff; margin-bottom:2px; }
+  .mode-btn.active{
+    background:rgba(0,229,255,.24); border-color:#00e5ff; color:#fff;
+    box-shadow:0 0 14px rgba(0,229,255,.6), inset 0 0 10px rgba(0,229,255,.25);
+  }
+
+  /* XY TOUCHPAD */
+  #xyPad{
+    position:relative; width:100%; height:156px;
+    background:
+      radial-gradient(circle at 50% 50%, rgba(255,77,157,.12) 0%, rgba(0,229,255,.04) 55%, rgba(0,0,0,.85) 100%),
+      repeating-linear-gradient(0deg, rgba(0,229,255,.07) 0px, rgba(0,229,255,.07) 1px, transparent 1px, transparent 26px),
+      repeating-linear-gradient(90deg, rgba(0,229,255,.07) 0px, rgba(0,229,255,.07) 1px, transparent 1px, transparent 26px);
+    border:1.5px solid rgba(255,77,157,.55);
+    border-radius:8px;
+    touch-action:none;
+    overflow:hidden;
+    box-shadow: inset 0 0 24px rgba(255,77,157,.16), 0 0 14px rgba(0,0,0,.7);
+  }
+  #xyPad.active{
+    border-color:#00e5ff;
+    box-shadow: inset 0 0 28px rgba(0,229,255,.28), 0 0 18px rgba(0,229,255,.35);
+  }
+  #xyCrossH{ position:absolute; left:0; right:0; top:50%; height:1px; background:rgba(255,77,157,.35); pointer-events:none; }
+  #xyCrossV{ position:absolute; top:0; bottom:0; left:50%; width:1px; background:rgba(255,77,157,.35); pointer-events:none; }
+  #xyPuck{
+    position:absolute; left:50%; top:50%; width:26px; height:26px;
+    transform:translate(-50%,-50%);
+    border-radius:50%;
+    border:2px solid #00e5ff;
+    background:radial-gradient(circle, rgba(255,77,157,.85) 0%, rgba(0,229,255,.35) 65%, transparent 100%);
+    box-shadow:0 0 16px #00e5ff, 0 0 28px #ff4d9d;
+    pointer-events:none;
+    transition:transform .04s linear;
+  }
+  .xy-hint{
+    position:absolute; bottom:6px; right:8px; font-size:8px; letter-spacing:.18em;
+    color:rgba(255,185,216,.55); pointer-events:none;
+  }
+
+  /* PARAMETER GRID */
+  .param-card{
+    display:grid; grid-template-columns: 44px 1fr 44px; gap:6px; align-items:center;
+    background:rgba(0,18,28,.65); border:1px solid rgba(0,229,255,.25);
+    border-radius:6px; padding:4px;
+  }
+  .param-step{
+    height:38px; background:rgba(0,30,45,.75); border:1px solid rgba(0,229,255,.4);
+    color:#7fe9ff; font:inherit; font-size:15px; font-weight:700; border-radius:5px;
+    cursor:pointer; touch-action:manipulation;
+  }
+  .param-step:active{ background:rgba(0,229,255,.28); color:#fff; }
+  .param-info{ text-align:center; display:flex; flex-direction:column; gap:2px; }
+  .param-name{ font-size:8px; letter-spacing:.25em; color:#78c8dd; opacity:.8; }
+  .param-val{ font-size:13px; font-weight:700; color:#fff; letter-spacing:.12em; }
+
+  .grid-btn{
+    padding:13px 6px; background:rgba(0,20,30,.58);
+    border:1.5px solid rgba(0,229,255,.35);
+    color:#9ad8e8; font:inherit; font-size:9px; letter-spacing:.1em;
+    border-radius:6px; cursor:pointer; text-align:center;
+    transition:all .1s ease;
+    position:relative;
+    touch-action: manipulation;
+    min-height: 46px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .grid-btn:active{ background:rgba(0,229,255,.24); color:#fff;
+                    box-shadow:0 0 16px rgba(0,229,255,.55), inset 0 0 10px rgba(0,229,255,.2); }
+  .grid-btn.on{ background:rgba(0,229,255,.2); border-color:#00e5ff; color:#fff;
+                box-shadow:0 0 14px rgba(0,229,255,.45); }
+  .grid-btn.pink{ border-color:rgba(255,77,157,.42); color:#ffb9d8; }
+  .grid-btn.pink:active{ background:rgba(255,77,157,.24); color:#fff;
+                         box-shadow:0 0 16px rgba(255,77,157,.55), inset 0 0 10px rgba(255,77,157,.2); }
+  .grid-btn.pink.on{ background:rgba(255,77,157,.22); border-color:#ff4d9d; color:#fff;
+                     box-shadow:0 0 14px rgba(255,77,157,.45); }
+  .grid-btn.warn{ border-color:rgba(255,94,126,.45); color:#ff9eb3; }
+  .grid-btn.warn:active{ background:rgba(255,94,126,.28); color:#fff; box-shadow:0 0 14px rgba(255,94,126,.55); }
+  .grid-btn.warn.on{ background:rgba(255,94,126,.22); border-color:#ff5e7e; color:#fff;
+                     box-shadow:0 0 14px rgba(255,94,126,.5); }
+
+  .grid-2{ display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .ctrl-spacer{ height:10px; }
+
+  #errorBanner{
+    position:fixed; top:50%; left:50%; transform:translate(-50%,-50%);
+    z-index:200; display:none; flex-direction:column; align-items:center;
+    background:rgba(10,5,20,.97); border:2px solid #ff4d9d;
+    padding:24px 30px; border-radius:8px; text-align:center;
+    box-shadow:0 0 40px rgba(255,77,157,.6); max-width:90vw; gap:14px;
+  }
+  #errorBanner.show{ display:flex; }
+  #errorBanner h3{ font-size:11px; letter-spacing:.28em; color:#ff4d9d;
+                   text-shadow:0 0 10px rgba(255,77,157,.6); }
+  #errorBanner p{ font-size:9px; line-height:1.9; letter-spacing:.1em; color:#dff6ff; max-width:300px; }
+  #errorBanner button{
+    padding:12px 22px; background:none; border:1.5px solid #00e5ff; color:#7fe9ff;
+    font:inherit; font-size:10px; letter-spacing:.25em; border-radius:6px; cursor:pointer;
+    transition:all .15s ease;
+  }
+  #errorBanner button:hover{ background:rgba(0,229,255,.16); color:#fff; }
+
+  @media (max-width:420px){
+    .grid-btn{ font-size:8.5px; padding:11px 4px; }
+    .mode-btn{ font-size:7.5px; padding:9px 2px; }
+    .ctrl-head{ font-size:8px; }
+    #hostToast{ font-size: 12px; padding: 16px 24px; bottom: 90px; }
+  }
+</style>
+</head>
+<body class="role-none">
+
+<canvas id="cv"></canvas>
+
+<!-- ============ HUD ============ -->
+<div id="top" class="ui hidden">
+  <div id="title">LIQU<span>I</span>D <span>·</span> VJ</div>
+  <div id="status"></div>
+</div>
+
+<div id="meters" class="ui hidden">
+  <div class="meter"><span class="mlabel">BASS</span><span class="bar"><i id="mb0"></i></span></div>
+  <div class="meter"><span class="mlabel">LOW</span><span class="bar"><i id="mb1"></i></span></div>
+  <div class="meter"><span class="mlabel">MID</span><span class="bar"><i id="mb2"></i></span></div>
+  <div class="meter"><span class="mlabel">HIGH</span><span class="bar"><i id="mb3"></i></span></div>
+  <div class="meter"><span class="mlabel">AIR</span><span class="bar"><i id="mb4"></i></span></div>
+</div>
+
+<div id="help" class="ui hidden">
+  <div><kbd>1</kbd>–<kbd>5</kbd> modo líquido</div>
+  <div><kbd>←</kbd><kbd>→</kbd> velocidad · <kbd>↑</kbd><kbd>↓</kbd> turb</div>
+  <div><kbd>Q</kbd><kbd>W</kbd> frecuencia onda</div>
+  <div><kbd>I</kbd> impulso líquido <span class="alt">(␣/⏎)</span></div>
+  <div><kbd>X</kbd> zoom fill / fit</div>
+  <div><kbd>A</kbd> auto-morph</div>
+  <div><kbd>G</kbd> flow / radial</div>
+  <div><kbd>C</kbd> paleta color</div>
+  <div><kbd>E</kbd> echo / feedback</div>
+  <div><kbd>+</kbd><kbd>-</kbd> detalle / viscosidad</div>
+  <div><kbd>[</kbd><kbd>]</kbd> ganancia audio</div>
+  <div><kbd>L</kbd> bloom / glow</div>
+  <div><kbd>K</kbd> kaleidoscopio</div>
+  <div><kbd>J</kbd> beat FX</div>
+  <div><kbd>V</kbd> oil-slick / RGB</div>
+  <div><kbd>Z</kbd> ciclo de color</div>
+  <div><kbd>M</kbd> micrófono</div>
+  <div><kbd>R</kbd> aleatorio</div>
+  <div><kbd>F</kbd> pantalla completa</div>
+  <div><kbd>H</kbd> ocultar HUD</div>
+  <div><kbd>P</kbd> pausa</div>
+  <div><kbd>S</kbd> captura PNG</div>
+  <div><kbd>0</kbd> reset</div>
+</div>
+
+<div id="audioMode" class="ui hidden"></div>
+
+<!-- ============ ROOM BADGE ============ -->
+<div id="roomBadge" class="hidden">
+  <span class="rb-label">SALA</span>
+  <span class="rb-code" id="rb-code">------</span>
+  <span class="rb-status" id="rb-status"></span>
+  <span class="rb-role" id="rb-role"></span>
+</div>
+
+<!-- ============ LANDING ============ -->
+<div id="landing" class="screen">
+  <h1>LIQU<span>I</span>D</h1>
+  <div class="subtitle">SHADER FLUID GENERATOR · MULTI-REMOTE</div>
+  <button class="role-btn" onclick="startAsHost()">
+    HOST
+    <small>MOSTRAR VISUAL · GENERAR SALA</small>
+  </button>
+  <button class="role-btn pink" onclick="showJoinScreen('controller')">
+    CONTROLAR
+    <small>BOTONERA TÁCTIL Y PAD XY</small>
+  </button>
+  <button class="role-btn pink" onclick="showJoinScreen('viewer')">
+    VER VISUAL
+    <small>ESPECTADOR SINCRONIZADO</small>
+  </button>
+  <button class="mini-link" onclick="startSoloMode()">MODO SOLO (SIN SALA)</button>
+</div>
+
+<!-- ============ JOIN SCREEN ============ -->
+<div id="joinScreen" class="screen hidden">
+  <h2 id="joinTitle">CONECTAR A SALA</h2>
+  <input id="codeInput" maxlength="6" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+  <div id="joinErr"></div>
+  <div id="joinLoading"></div>
+  <button class="role-btn" onclick="submitJoin()">CONECTAR</button>
+  <button class="mini-link" onclick="backToLanding()">← VOLVER</button>
+</div>
+
+<!-- ============ CONTROLLER UI ============ -->
+<div id="controllerUI">
+  <div class="ctrl-head">
+    <span><span class="dot" id="ctrlDot"></span>SALA <b id="ctrlRoom">------</b></span>
+    <span id="ctrlModeLabel">MERCURY</span>
+  </div>
+
+  <div class="ctrl-section">
+    <div class="ctrl-section-title">MODO LÍQUIDO</div>
+    <div class="mode-row">
+      <button class="mode-btn" data-mode="0"><span class="num">1</span>MERC</button>
+      <button class="mode-btn" data-mode="1"><span class="num">2</span>PLAS</button>
+      <button class="mode-btn" data-mode="2"><span class="num">3</span>VORT</button>
+      <button class="mode-btn" data-mode="3"><span class="num">4</span>CELL</button>
+      <button class="mode-btn" data-mode="4"><span class="num">5</span>TUNL</button>
+    </div>
+  </div>
+
+  <div class="ctrl-section">
+    <div class="ctrl-section-title"><span>VORTEX / WAVE PAD</span><span id="xyReadout">X 0.00 · Y 0.00</span></div>
+    <div id="xyPad">
+      <div id="xyCrossH"></div>
+      <div id="xyCrossV"></div>
+      <div id="xyPuck"></div>
+      <div class="xy-hint">ARRASTRA PARA DEFORMAR · TAP = IMPULSO</div>
+    </div>
+  </div>
+
+  <div class="ctrl-section">
+    <div class="ctrl-section-title">DINÁMICA DE FLUIDO</div>
+    <div class="grid-2">
+      <div class="param-card">
+        <button class="param-step" data-act="speed-down">−</button>
+        <div class="param-info"><span class="param-name">VELOCIDAD</span><span class="param-val" id="val-speed">1.00</span></div>
+        <button class="param-step" data-act="speed-up">+</button>
+      </div>
+      <div class="param-card">
+        <button class="param-step" data-act="turb-down">−</button>
+        <div class="param-info"><span class="param-name">TURBULENCIA</span><span class="param-val" id="val-turb">1.20</span></div>
+        <button class="param-step" data-act="turb-up">+</button>
+      </div>
+      <div class="param-card">
+        <button class="param-step" data-act="wave-down">−</button>
+        <div class="param-info"><span class="param-name">ONDA</span><span class="param-val" id="val-wave">3.5</span></div>
+        <button class="param-step" data-act="wave-up">+</button>
+      </div>
+      <div class="param-card">
+        <button class="param-step" data-act="detail-down">−</button>
+        <div class="param-info"><span class="param-name">DETALLE</span><span class="param-val" id="val-detail">4</span></div>
+        <button class="param-step" data-act="detail-up">+</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="ctrl-section">
+    <div class="ctrl-section-title">EFECTOS Y POST-PROCESO</div>
+    <div class="grid-2">
+      <button class="grid-btn pink" data-act="impulse">⚡ IMPULSO</button>
+      <button class="grid-btn" id="btn-echo" data-act="echo">ECHO · MED</button>
+      <button class="grid-btn" id="btn-kal" data-act="kaleido">KAL · OFF</button>
+      <button class="grid-btn" id="btn-bloom" data-act="bloom">BLOOM</button>
+      <button class="grid-btn pink" id="btn-irid" data-act="iridescence">OIL / RGB</button>
+      <button class="grid-btn pink" id="btn-beatfx" data-act="beatfx">BEAT FX</button>
+      <button class="grid-btn" id="btn-auto" data-act="auto">AUTO</button>
+      <button class="grid-btn" id="btn-shape" data-act="shape">FORMA · FLOW</button>
+      <button class="grid-btn" id="btn-zoom" data-act="zoom">ZOOM · FILL</button>
+      <button class="grid-btn warn" id="btn-pause" data-act="pause">⏸ PAUSA</button>
+    </div>
+  </div>
+
+  <div class="ctrl-section">
+    <div class="ctrl-section-title">AUDIO Y COLOR</div>
+    <div class="grid-2">
+      <button class="grid-btn" id="btn-mic" data-act="mic">🎤 MIC OFF</button>
+      <button class="grid-btn" id="btn-palette" data-act="palette">PALETA · NEÓN</button>
+      <button class="grid-btn" id="btn-ccycle" data-act="colorcycle">COLOR CYCLE</button>
+      <button class="grid-btn" data-act="gain-up">GAIN +</button>
+      <button class="grid-btn" data-act="gain-down">GAIN −</button>
+      <button class="grid-btn warn" data-act="reset">RESET</button>
+    </div>
+  </div>
+
+  <div class="ctrl-section">
+    <div class="ctrl-section-title">SISTEMA</div>
+    <div class="grid-2">
+      <button class="grid-btn" id="btn-hud" data-act="hud">HUD ON</button>
+      <button class="grid-btn" data-act="screenshot">📷 CAPTURA</button>
+      <button class="grid-btn" data-act="fullscreen">⛶ PANTALLA</button>
+      <button class="grid-btn pink" data-act="random">🎲 RANDOM</button>
+    </div>
+  </div>
+  <div class="ctrl-spacer"></div>
+</div>
+
+<!-- ============ ERROR BANNER ============ -->
+<div id="errorBanner">
+  <h3 id="errTitle">CONEXIÓN PERDIDA</h3>
+  <p id="errText">El host se desconectó o la sala ya no existe.</p>
+  <button onclick="dismissErrorAndHome()">ACEPTAR</button>
+</div>
+
+<script>
+(() => {
+"use strict";
+
+/* =========================================================
+   ROOM / MP CONFIG
+   ========================================================= */
+const PEER_PREFIX = 'LIQUID-VJ-';
+
+/* =========================================================
+   STATE & PARAMETERS
+   ========================================================= */
+const MODE_NAMES   = ['MERCURY', 'PLASMA', 'VORTEX', 'CELLULAR', 'TUNNEL'];
+const K_CYCLE      = [0, 4, 6, 8, 12, 16];
+const ECHO_LEVELS  = [
+  { name: 'OFF',  val: 0.00 },
+  { name: 'LOW',  val: 0.45 },
+  { name: 'MED',  val: 0.74 },
+  { name: 'HIGH', val: 0.88 },
+  { name: 'TRIP', val: 0.94 }
+];
+
+const PALETTES = [
+  { name: 'NEÓN',         c: [[0.00,0.90,1.00], [0.49,0.30,1.00], [1.00,0.18,0.58], [1.00,0.82,0.40], [0.00,1.00,0.64]] },
+  { name: 'ÁCIDO',        c: [[0.78,1.00,0.00], [0.00,1.00,0.55], [0.00,0.75,1.00], [1.00,0.00,0.85], [1.00,0.95,0.20]] },
+  { name: 'OIL SLICK',    c: [[0.08,0.10,0.18], [0.00,0.95,0.90], [0.95,0.20,0.75], [1.00,0.85,0.15], [0.35,0.45,1.00]] },
+  { name: 'LAVA',         c: [[0.18,0.02,0.02], [1.00,0.12,0.00], [1.00,0.45,0.00], [1.00,0.86,0.10], [1.00,0.98,0.85]] },
+  { name: 'BIOLUME',      c: [[0.01,0.08,0.16], [0.00,0.55,0.85], [0.00,1.00,0.72], [0.45,0.95,1.00], [0.85,0.35,1.00]] },
+  { name: 'ULTRAVIOLETA', c: [[0.14,0.02,0.28], [0.69,0.29,0.93], [1.00,0.31,0.80], [0.29,0.49,1.00], [0.92,0.72,1.00]] },
+  { name: 'ÁMBAR',        c: [[0.15,0.04,0.00], [1.00,0.42,0.00], [1.00,0.72,0.01], [0.98,0.52,0.00], [1.00,0.92,0.55]] },
+  { name: 'MONOCROMO',    c: [[0.03,0.04,0.06], [0.32,0.38,0.45], [0.65,0.74,0.82], [0.88,0.93,0.98], [1.00,1.00,1.00]] }
+];
+
+const S = {
+  mode: 0,
+  paused: false,
+  auto: true,
+  hud: true,
+  time: 0,
+  flowTime: 0,
+  colorPhase: 0,
+
+  speed: 1.0,
+  speedT: 1.0,
+  turbulence: 1.25,
+  turbulenceT: 1.25,
+  wave: 3.5,
+  waveT: 3.5,
+  detail: 4, // 2..6 octaves / sharpness
+
+  shape: 'flow', // 'flow' or 'radial'
+  zoomMode: 'fill', // 'fill' or 'fit'
+  palette: 0,
+  echoIdx: 2, // MED
+  bloom: true,
+  kSegments: 0,
+  beatFx: false,
+  iridescence: true,
+  colorCycle: true,
+
+  // Interactive XY touch / pointer distortion
+  touchX: 0,
+  touchY: 0,
+  touchActive: 0,
+  impulse: 0,
+  impulseX: 0,
+  impulseY: 0
+};
+
+/* =========================================================
+   AUDIO ENGINE (Exact parity with cymatics2.html)
+   ========================================================= */
+const SPEC_N = 1024;
+const spec = new Uint8Array(SPEC_N);
+const bands = { bass:0, low:0, mid:0, high:0, air:0, level:0 };
+let beatPulse = 0;
+
+let masterGain = 1.35;
+let visGain = 1.0;
+
+let actx = null, analyser = null, micStream = null;
+let audioMode = 'demo';
+
+const RANGES = [[1,10],[10,40],[40,150],[150,400],[400,900]];
+const BKEYS  = ['bass','low','mid','high','air'];
+const bandPeak = new Float32Array(5).fill(0.45);
+
+const bassHist = new Float32Array(45);
+let bassSum = 0, bassPtr = 0, lastBeatT = -1000;
+
+function updateDemoSpec(t) {
+  for (let i = 0; i < SPEC_N; i++) {
+    const f = i / SPEC_N;
+    let v = 0;
+    v += 0.95 * Math.exp(-Math.pow((f - 0.018) / 0.028, 2)) * (0.72 + 0.28 * Math.sin(t * 6.9));
+    v += 0.72 * Math.exp(-Math.pow((f - (0.055 + 0.018 * Math.sin(t * 0.9))) / 0.038, 2));
+    v += 0.52 * Math.exp(-Math.pow((f - (0.145 + 0.05 * Math.sin(t * 0.61 + 1.3))) / 0.062, 2));
+    v += 0.40 * Math.exp(-Math.pow((f - (0.32 + 0.09 * Math.sin(t * 0.41 + 2.4))) / 0.10, 2));
+    v += 0.30 * Math.exp(-Math.pow((f - (0.58 + 0.11 * Math.sin(t * 0.33 + 3.7))) / 0.16, 2));
+    v += 0.16 * Math.exp(-Math.pow((f - 0.86) / 0.20, 2)) * (0.5 + 0.5 * Math.sin(t * 11.3 + i * 0.71));
+    v *= 0.82 + 0.18 * Math.sin(i * 0.7371 + t * 3.1);
+    v *= 0.7 + 0.3 * Math.sin(t * 2.7 + f * 1.7);
+    v = Math.tanh(v * 0.9);
+    spec[i] = (v * 255) | 0;
+  }
+}
+
+function updateAudio(dt, t) {
+  if (audioMode === 'mic' && analyser) {
+    analyser.getByteFrequencyData(spec);
+  } else {
+    updateDemoSpec(t);
+  }
+
+  for (let r = 0; r < 5; r++) {
+    const a0 = RANGES[r][0], a1 = RANGES[r][1];
+    let sum = 0, cnt = 0, peak = 0;
+    for (let i = a0; i < a1; i++) {
+      const v = spec[i];
+      sum += v;
+      if (v > peak) peak = v;
+      cnt++;
+    }
+    const rms = sum / cnt / 255;
+    const pk  = peak / 255;
+    let raw = rms * 0.55 + pk * 0.45;
+    raw = Math.pow(raw, r === 0 ? 0.55 : 0.68);
+
+    if (audioMode === 'mic') {
+      bandPeak[r] = Math.max(raw, bandPeak[r] * Math.pow(0.94, dt));
+      raw = raw / Math.max(0.15, bandPeak[r]);
+      if (raw > 1.4) raw = 1.4;
+    }
+    if (raw < 0.02) raw = 0;
+
+    const cur = bands[BKEYS[r]];
+    const rate = raw > cur ? 65 : 18;
+    const k = Math.min(1, dt * rate);
+    bands[BKEYS[r]] = cur + (raw - cur) * k;
+  }
+
+  bands.level += ((bands.bass + bands.low + bands.mid + bands.high + bands.air) / 5 - bands.level) * Math.min(1, dt * 16);
+  visGain = Math.min(2.2, Math.max(0.1, masterGain / 1.35));
+
+  const bass = bands.bass;
+  bassSum -= bassHist[bassPtr];
+  bassHist[bassPtr] = bass;
+  bassSum += bass;
+  bassPtr = (bassPtr + 1) % bassHist.length;
+  const avg = bassSum / bassHist.length;
+
+  const now = performance.now();
+  if (bass > avg * 1.10 && bass > 0.07 && (bass - avg) > 0.05 && now - lastBeatT > 140) {
+    lastBeatT = now;
+    beatPulse = 1;
+    S.impulse = Math.max(S.impulse, 0.45 + bands.bass * 0.6);
+  }
+  beatPulse *= Math.pow(0.008, dt);
+}
+
+async function toggleMic() {
+  if (audioMode === 'mic') {
+    if (micStream) micStream.getTracks().forEach(tr => tr.stop());
+    micStream = null;
+    audioMode = 'demo';
+    updateAudioLabel();
+    return;
+  }
+  try {
+    if (!actx) {
+      actx = new (window.AudioContext || window.webkitAudioContext)();
+      analyser = actx.createAnalyser();
+      analyser.fftSize = 2048;
+      analyser.smoothingTimeConstant = 0.72;
+    }
+    await actx.resume();
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation:false, noiseSuppression:false, autoGainControl:false }
+    });
+    micStream = stream;
+    const src = actx.createMediaStreamSource(stream);
+    src.connect(analyser);
+    audioMode = 'mic';
+  } catch (err) {
+    audioMode = 'demo';
+    console.warn('Micrófono no disponible:', err);
+  }
+  updateAudioLabel();
+}
+
+/* =========================================================
+   WEBGL MULTI-PASS LIQUID FLUID SHADER ENGINE
+   ========================================================= */
+const cv = document.getElementById('cv');
+let gl = null;
+let W = 0, H = 0, DPR = 1;
+
+// Shader programs & FBOs
+let progLiquid = null;
+let progEcho   = null;
+let progPost   = null;
+let quadVBO    = null;
+
+let fboLiquid = null;
+let fboEcho   = [null, null];
+let pingIdx   = 0;
+
+const VERT_SRC = `
+attribute vec2 aPos;
+varying vec2 vUv;
+void main() {
+  vUv = aPos * 0.5 + 0.5;
+  gl_Position = vec4(aPos, 0.0, 1.0);
+}
+`;
+
+// PASS 1: Psychedelic Liquid Fluid Simulation (Domain Warping + Curl + Standing Waves + 5 Modes)
+const FRAG_LIQUID = `
+precision highp float;
+varying vec2 vUv;
+
+uniform vec2 uRes;
+uniform float uTime;
+uniform float uColorPhase;
+uniform int uMode;
+uniform float uSpeed;
+uniform float uTurb;
+uniform float uWave;
+uniform float uDetail;
+uniform int uRadial;
+uniform float uZoom;
+
+// Audio uniforms
+uniform float uBass;
+uniform float uLow;
+uniform float uMid;
+uniform float uHigh;
+uniform float uAir;
+uniform float uBeat;
+
+// Interactive & Impulse uniforms
+uniform vec2 uTouch;
+uniform float uTouchActive;
+uniform float uImpulse;
+uniform vec2 uImpulsePos;
+
+// Palette stops
+uniform vec3 uCol0;
+uniform vec3 uCol1;
+uniform vec3 uCol2;
+uniform vec3 uCol3;
+uniform vec3 uCol4;
+uniform float uIrid;
+
+mat2 rot(float a) {
+  float s = sin(a), c = cos(a);
+  return mat2(c, -s, s, c);
+}
+
+// Fast 2D Simplex-like Value/Gradient Hash Noise
+vec2 hash22(vec2 p) {
+  p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
+  return -1.0 + 2.0 * fract(sin(p) * 43758.5453123);
+}
+
+float gnoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(dot(hash22(i + vec2(0.0, 0.0)), f - vec2(0.0, 0.0)),
+        dot(hash22(i + vec2(1.0, 0.0)), f - vec2(1.0, 0.0)), u.x),
+    mix(dot(hash22(i + vec2(0.0, 1.0)), f - vec2(0.0, 1.0)),
+        dot(hash22(i + vec2(1.0, 1.0)), f - vec2(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+
+// Multi-octave FBM controlled by uDetail (2..6)
+float fbm(vec2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  mat2 m = mat2(0.80, -0.60, 0.60, 0.80);
+  for (int i = 0; i < 6; i++) {
+    if (float(i) >= uDetail) break;
+    v += a * gnoise(p);
+    p = m * p * 2.03 + vec2(13.1, 7.7);
+    a *= 0.5;
+  }
+  return v;
+}
+
+// Voronoi cellular distance for Mode 4
+vec2 voronoi(vec2 x, float t) {
+  vec2 n = floor(x);
+  vec2 f = fract(x);
+  float m1 = 8.0;
+  float m2 = 8.0;
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 g = vec2(float(i), float(j));
+      vec2 o = 0.5 + 0.5 * hash22(n + g);
+      o = 0.5 + 0.45 * sin(t + 6.2831 * o);
+      vec2 r = g + o - f;
+      float d = dot(r, r);
+      if (d < m1) {
+        m2 = m1;
+        m1 = d;
+      } else if (d < m2) {
+        m2 = d;
+      }
+    }
+  }
+  return vec2(sqrt(m1), sqrt(m2));
+}
+
+vec3 samplePalette(float t) {
+  t = fract(t);
+  float s = t * 4.0;
+  if (s < 1.0) return mix(uCol0, uCol1, smoothstep(0.0, 1.0, s));
+  if (s < 2.0) return mix(uCol1, uCol2, smoothstep(0.0, 1.0, s - 1.0));
+  if (s < 3.0) return mix(uCol2, uCol3, smoothstep(0.0, 1.0, s - 2.0));
+  return mix(uCol3, uCol4, smoothstep(0.0, 1.0, s - 3.0));
+}
+
+// Core liquid scalar field height function
+float liquidField(vec2 p, out vec2 qOut, out vec2 rOut) {
+  float t = uTime;
+  float turb = uTurb * (1.0 + uBass * 0.55 + uBeat * 0.25);
+  float wFreq = uWave * (1.0 + uMid * 0.25);
+
+  // Interactive Touch Vortex + Shockwave Impulse
+  if (uTouchActive > 0.001) {
+    vec2 tp = uTouch;
+    tp.x *= uRes.x / max(uRes.y, 1.0);
+    vec2 d = p - tp;
+    float dist = length(d);
+    float swirl = exp(-dist * 2.6) * uTouchActive * 2.4;
+    p = tp + rot(swirl) * d;
+    p -= normalize(d + 1e-4) * sin(dist * 14.0 - t * 8.0) * 0.08 * exp(-dist * 2.0) * uTouchActive;
+  }
+
+  if (uImpulse > 0.001) {
+    vec2 ip = uImpulsePos;
+    ip.x *= uRes.x / max(uRes.y, 1.0);
+    vec2 d = p - ip;
+    float dist = length(d);
+    float ring = exp(-pow((dist - (1.0 - uImpulse) * 1.8) * 5.0, 2.0));
+    p += normalize(d + 1e-4) * ring * uImpulse * 0.35;
+    p = ip + rot(ring * uImpulse * 1.4) * (p - ip);
+  }
+
+  // Radial symmetry warp (G key)
+  if (uRadial == 1) {
+    float rad = length(p);
+    float ang = atan(p.y, p.x);
+    ang = abs(mod(ang + 3.14159265, 1.04719755) - 0.52359877);
+    p = vec2(cos(ang), sin(ang)) * rad;
+  }
+
+  vec2 q = vec2(0.0);
+  vec2 r = vec2(0.0);
+  float val = 0.0;
+
+  if (uMode == 0) {
+    // 1 · MERCURY (Liquid Chrome & Viscous Domain Warping)
+    q.x = fbm(p * 1.2 + vec2(0.0, t * 0.35));
+    q.y = fbm(p * 1.2 + vec2(5.2, -t * 0.28));
+
+    r.x = fbm(p * 1.4 + turb * q + vec2(1.7, 9.2) + t * 0.25);
+    r.y = fbm(p * 1.4 + turb * q + vec2(8.3, 2.8) - t * 0.22);
+
+    float f = fbm(p * 1.1 + turb * 1.35 * r);
+    float wave = sin(f * wFreq * 3.2 + t * 1.6 + uBass * 3.0) * 0.5 + 0.5;
+    val = mix(f * 0.5 + 0.5, wave, 0.55);
+  }
+  else if (uMode == 1) {
+    // 2 · PLASMA (Electric Psychedelic Advection)
+    q.x = fbm(p * 1.5 + t * 0.42);
+    q.y = fbm(p * 1.5 - t * 0.37 + 3.1);
+    vec2 warped = p * 1.8 + turb * 1.5 * q;
+    float w1 = sin(warped.x * wFreq + t * 1.8 + fbm(warped + t * 0.5) * 4.0);
+    float w2 = cos(warped.y * wFreq - t * 1.5 + fbm(warped * 1.3 - t * 0.4) * 4.0);
+    r = vec2(w1, w2) * 0.5;
+    float ridges = 1.0 - abs(w1 + w2) * 0.5;
+    val = pow(clamp(ridges, 0.0, 1.0), 1.4) + uHigh * 0.15 * sin(length(warped) * 8.0 - t * 5.0);
+  }
+  else if (uMode == 2) {
+    // 3 · VORTEX (Quantum Logarithmic Whirlpool)
+    float rad = length(p) + 1e-4;
+    float ang = atan(p.y, p.x);
+    float twist = (2.2 + turb * 1.8) / (rad + 0.35) + t * 0.9 + uBass * 1.4;
+    vec2 vp = vec2(cos(ang + twist), sin(ang + twist)) * rad;
+    q.x = fbm(vp * 1.7 + t * 0.35);
+    q.y = fbm(vp * 1.7 - t * 0.35 + 4.2);
+    r = vec2(sin(ang * 3.0 + rad * wFreq * 2.5 - t * 2.5), cos(rad * wFreq * 3.0 + t * 2.0));
+    val = fbm(vp * 2.0 + turb * q) * 0.6 + 0.5 + 0.25 * sin(ang * 4.0 + twist * 2.0 + q.x * 5.0);
+  }
+  else if (uMode == 3) {
+    // 4 · CELLULAR (Organic Bioluminescent Voronoi Membranes)
+    q.x = fbm(p * 1.3 + t * 0.28);
+    q.y = fbm(p * 1.3 - t * 0.24 + 2.7);
+    vec2 vp = p * (1.8 + wFreq * 0.45) + turb * 0.85 * q;
+    vec2 v = voronoi(vp, t * 1.4 + uMid * 2.0);
+    float edge = smoothstep(0.02, 0.28 + uBass * 0.15, v.y - v.x);
+    r = vec2(v.x, v.y);
+    val = (1.0 - edge) * 0.85 + v.x * 0.45 + 0.15 * sin(v.x * 16.0 - t * 4.0);
+  }
+  else {
+    // 5 · TUNNEL (Infinite Warped Hyperspace Liquid Tunnel)
+    float rad = length(p) + 0.04;
+    float ang = atan(p.y, p.x);
+    float z = 1.0 / rad + t * (1.6 + uBass * 1.2);
+    vec2 tp = vec2(ang / 3.14159265 * 2.0, z * 0.55);
+    q.x = fbm(tp * 2.0 + vec2(0.0, t * 0.4));
+    q.y = fbm(tp * 2.0 + vec2(4.1, -t * 0.3));
+    r = vec2(sin(tp.y * wFreq * 3.0 + q.x * 4.0), cos(tp.x * 6.0 + q.y * 4.0));
+    float ring = sin(z * wFreq * 2.2 + q.x * turb * 3.5) * 0.5 + 0.5;
+    float tunnelFade = smoothstep(0.02, 0.25, rad);
+    val = mix(ring, fbm(tp * 2.5 + turb * q) * 0.5 + 0.5, 0.45) * tunnelFade;
+  }
+
+  qOut = q;
+  rOut = r;
+  return val;
+}
+
+void main() {
+  vec2 uv = vUv;
+  vec2 p = (uv - 0.5) * 2.0;
+  p.x *= uRes.x / max(uRes.y, 1.0);
+  p *= uZoom;
+
+  // Subtle audio-reactive zoom pulse
+  p *= (1.0 - uBass * 0.06 - uBeat * 0.04);
+
+  vec2 q, r;
+  float h = liquidField(p, q, r);
+
+  // Finite-difference surface normal for liquid specular & thin-film iridescence
+  float eps = 0.0045;
+  vec2 qDummy, rDummy;
+  float hx = liquidField(p + vec2(eps, 0.0), qDummy, rDummy);
+  float hy = liquidField(p + vec2(0.0, eps), qDummy, rDummy);
+  vec3 normal = normalize(vec3((h - hx) / eps, (h - hy) / eps, 1.35));
+
+  // Color lookup driven by field height, warp vectors, and color cycle phase
+  float palT = h * 0.85 + length(q) * 0.28 + r.x * 0.16 + uColorPhase;
+  vec3 baseCol = samplePalette(palT);
+  vec3 secCol  = samplePalette(palT + 0.33 + uMid * 0.15);
+
+  vec3 col = mix(baseCol, secCol, clamp(length(r) * 0.75, 0.0, 1.0));
+
+  // Thin-film oil-slick iridescence (V key)
+  if (uIrid > 0.5) {
+    float fresnel = pow(1.0 - clamp(normal.z, 0.0, 1.0), 2.2);
+    vec3 film = 0.5 + 0.5 * cos(6.28318 * (fresnel * 2.2 + h * 1.1 + uColorPhase + vec3(0.0, 0.33, 0.67)));
+    col = mix(col, col * 0.6 + film * 0.85, 0.48 + uHigh * 0.25);
+  }
+
+  // Liquid metallic specular highlights
+  vec3 lightDir1 = normalize(vec3(cos(uTime * 0.7) * 0.8, sin(uTime * 0.5) * 0.8, 1.2));
+  vec3 lightDir2 = normalize(vec3(-0.7, -0.6, 1.0));
+  vec3 viewDir   = vec3(0.0, 0.0, 1.0);
+
+  vec3 half1 = normalize(lightDir1 + viewDir);
+  vec3 half2 = normalize(lightDir2 + viewDir);
+
+  float specPow = (uMode == 0) ? 42.0 : 22.0;
+  float spec1 = pow(max(dot(normal, half1), 0.0), specPow);
+  float spec2 = pow(max(dot(normal, half2), 0.0), specPow * 0.7);
+
+  float specIntensity = ((uMode == 0) ? 1.15 : 0.65) * (0.75 + uAir * 0.9 + uBeat * 0.5);
+  col += (uCol3 * 0.6 + vec3(0.5)) * spec1 * specIntensity;
+  col += uCol0 * spec2 * specIntensity * 0.55;
+
+  // Deep liquid contrast & audio brightness punch
+  col = pow(max(col, 0.0), vec3(1.08));
+  col *= (0.85 + uBass * 0.35 + uBeat * 0.20);
+
+  gl_FragColor = vec4(clamp(col, 0.0, 1.5), 1.0);
+}
+`;
+
+// PASS 2: Ping-Pong Echo / Feedback Advection Shader (E key)
+const FRAG_ECHO = `
+precision highp float;
+varying vec2 vUv;
+
+uniform sampler2D uCurr;
+uniform sampler2D uPrev;
+uniform float uEcho;
+uniform float uTime;
+uniform float uBass;
+uniform float uBeat;
+
+void main() {
+  vec4 curr = texture2D(uCurr, vUv);
+  if (uEcho <= 0.001) {
+    gl_FragColor = curr;
+    return;
+  }
+
+  // Subtle inward zoom + organic swirl on previous frame for liquid echo trails
+  vec2 centered = vUv - 0.5;
+  float zoom = 1.0 - (0.006 + uBass * 0.008 + uBeat * 0.005);
+  float ang = sin(uTime * 0.4) * 0.004;
+  float s = sin(ang), c = cos(ang);
+  vec2 rotUv = vec2(centered.x * c - centered.y * s, centered.x * s + centered.y * c) * zoom + 0.5;
+
+  vec4 prev = texture2D(uPrev, clamp(rotUv, 0.001, 0.999));
+
+  // Blend current liquid frame with decayed echo trail
+  vec3 blended = max(curr.rgb, prev.rgb * uEcho);
+  blended = mix(blended, curr.rgb + prev.rgb * uEcho * 0.55, 0.35);
+
+  gl_FragColor = vec4(clamp(blended, 0.0, 1.5), 1.0);
+}
+`;
+
+// PASS 3: Post-Processing Composite (Kaleidoscope + Bloom + Chromatic Aberration + Beat FX + Vignette)
+const FRAG_POST = `
+precision highp float;
+varying vec2 vUv;
+
+uniform sampler2D uTex;
+uniform vec2 uRes;
+uniform float uTime;
+uniform float uKaleido;
+uniform float uBloom;
+uniform float uBeat;
+uniform float uBeatFx;
+uniform float uIrid;
+uniform float uLevel;
+
+vec2 applyKaleido(vec2 uv, float segs) {
+  if (segs < 2.0) return uv;
+  vec2 p = uv - 0.5;
+  float aspect = uRes.x / max(uRes.y, 1.0);
+  p.x *= aspect;
+
+  float r = length(p);
+  float a = atan(p.y, p.x) + uTime * 0.12;
+  float tau = 6.28318530718;
+  float slice = tau / segs;
+  a = mod(a, slice);
+  if (a > slice * 0.5) a = slice - a;
+  a -= uTime * 0.08;
+
+  vec2 kp = vec2(cos(a), sin(a)) * r;
+  kp.x /= aspect;
+  return kp + 0.5;
+}
+
+void main() {
+  vec2 uv = applyKaleido(vUv, uKaleido);
+
+  // Beat FX: subtle screen shake + radial punch
+  if (uBeatFx > 0.5 && uBeat > 0.15) {
+    vec2 shake = vec2(sin(uTime * 71.0), cos(uTime * 53.0)) * 0.005 * uBeat;
+    uv = (uv - 0.5) * (1.0 - uBeat * 0.025) + 0.5 + shake;
+  }
+
+  // Chromatic aberration / RGB split when Oil-Slick or Beat FX active
+  float rgbSplit = 0.0;
+  if (uIrid > 0.5) rgbSplit += 0.0022 + uBeat * 0.0035;
+  if (uBeatFx > 0.5) rgbSplit += uBeat * 0.0075;
+
+  vec2 dir = (uv - 0.5) * rgbSplit;
+  float r = texture2D(uTex, clamp(uv + dir, 0.001, 0.999)).r;
+  float g = texture2D(uTex, clamp(uv,       0.001, 0.999)).g;
+  float b = texture2D(uTex, clamp(uv - dir, 0.001, 0.999)).b;
+  vec3 col = vec3(r, g, b);
+
+  // Multi-tap GPU Bloom / Glow
+  if (uBloom > 0.5) {
+    vec2 texel = 1.0 / max(uRes, vec2(1.0));
+    vec3 glow = vec3(0.0);
+    float rad1 = 3.5;
+    float rad2 = 8.5;
+
+    glow += texture2D(uTex, clamp(uv + vec2( rad1,  0.0) * texel, 0.001, 0.999)).rgb;
+    glow += texture2D(uTex, clamp(uv + vec2(-rad1,  0.0) * texel, 0.001, 0.999)).rgb;
+    glow += texture2D(uTex, clamp(uv + vec2( 0.0,  rad1) * texel, 0.001, 0.999)).rgb;
+    glow += texture2D(uTex, clamp(uv + vec2( 0.0, -rad1) * texel, 0.001, 0.999)).rgb;
+
+    glow += texture2D(uTex, clamp(uv + vec2( rad2,  rad2) * texel, 0.001, 0.999)).rgb;
+    glow += texture2D(uTex, clamp(uv + vec2(-rad2,  rad2) * texel, 0.001, 0.999)).rgb;
+    glow += texture2D(uTex, clamp(uv + vec2( rad2, -rad2) * texel, 0.001, 0.999)).rgb;
+    glow += texture2D(uTex, clamp(uv + vec2(-rad2, -rad2) * texel, 0.001, 0.999)).rgb;
+
+    glow /= 8.0;
+    vec3 bright = max(glow - 0.35, 0.0);
+    float bloomAmt = (0.48 + uLevel * 0.55 + uBeat * 0.35);
+    col += bright * bloomAmt;
+  }
+
+  // Beat FX radial rays & flash
+  if (uBeatFx > 0.5 && uBeat > 0.25) {
+    vec2 p = vUv - 0.5;
+    float ang = atan(p.y, p.x) + uTime * 0.4;
+    float rays = pow(abs(sin(ang * 12.0)), 14.0) * smoothstep(0.12, 0.65, length(p));
+    col += vec3(0.4, 0.85, 1.0) * rays * uBeat * 0.42;
+    col += vec3(0.05) * uBeat;
+  }
+
+  // Cinematic Vignette
+  float dist = length((vUv - 0.5) * vec2(1.15, 1.0));
+  float vig = smoothstep(0.92, 0.32, dist);
+  col *= mix(0.38, 1.0, vig);
+
+  // ACES-inspired soft tone mapping
+  col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
+
+  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+}
+`;
+
+function compileShader(type, src) {
+  const sh = gl.createShader(type);
+  gl.shaderSource(sh, src);
+  gl.compileShader(sh);
+  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+    const info = gl.getShaderInfoLog(sh);
+    gl.deleteShader(sh);
+    throw new Error('Shader compile error: ' + info);
+  }
+  return sh;
+}
+
+function createProgram(vSrc, fSrc) {
+  const vs = compileShader(gl.VERTEX_SHADER, vSrc);
+  const fs = compileShader(gl.FRAGMENT_SHADER, fSrc);
+  const prog = gl.createProgram();
+  gl.attachShader(prog, vs);
+  gl.attachShader(prog, fs);
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    const info = gl.getProgramInfoLog(prog);
+    throw new Error('Program link error: ' + info);
+  }
+  return prog;
+}
+
+function createFBO(w, h) {
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+  const fb = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+
+  gl.bindTexture(gl.TEXTURE_2D, null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  return { fb, tex, w, h };
+}
+
+function destroyFBO(obj) {
+  if (!obj || !gl) return;
+  if (obj.fb)  gl.deleteFramebuffer(obj.fb);
+  if (obj.tex) gl.deleteTexture(obj.tex);
+}
+
+function initWebGL() {
+  gl = cv.getContext('webgl', {
+    alpha: false,
+    antialias: false,
+    depth: false,
+    stencil: false,
+    preserveDrawingBuffer: true
+  }) || cv.getContext('experimental-webgl', { preserveDrawingBuffer: true });
+
+  if (!gl) {
+    showErrorBanner('WEBGL NO DISPONIBLE', 'Tu navegador o dispositivo no soporta shaders WebGL.');
+    return false;
+  }
+
+  try {
+    progLiquid = createProgram(VERT_SRC, FRAG_LIQUID);
+    progEcho   = createProgram(VERT_SRC, FRAG_ECHO);
+    progPost   = createProgram(VERT_SRC, FRAG_POST);
+  } catch (err) {
+    console.error(err);
+    showErrorBanner('ERROR DE SHADER', err.message);
+    return false;
+  }
+
+  quadVBO = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, quadVBO);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+    -1, -1,  1, -1, -1,  1,
+    -1,  1,  1, -1,  1,  1
+  ]), gl.STATIC_DRAW);
+
+  return true;
+}
+
+function rebuildFBOs() {
+  if (!gl) return;
+  const fw = Math.max(1, cv.width);
+  const fh = Math.max(1, cv.height);
+  destroyFBO(fboLiquid);
+  destroyFBO(fboEcho[0]);
+  destroyFBO(fboEcho[1]);
+
+  fboLiquid  = createFBO(fw, fh);
+  fboEcho[0] = createFBO(fw, fh);
+  fboEcho[1] = createFBO(fw, fh);
+  pingIdx = 0;
+  clearFBOs();
+}
+
+function clearFBOs() {
+  if (!gl || !fboLiquid) return;
+  [fboLiquid, fboEcho[0], fboEcho[1]].forEach(target => {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.fb);
+    gl.viewport(0, 0, target.w, target.h);
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+  });
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+}
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 1.75);
+  W = window.innerWidth;
+  H = window.innerHeight;
+  cv.width  = Math.max(1, Math.floor(W * DPR));
+  cv.height = Math.max(1, Math.floor(H * DPR));
+  cv.style.width  = W + 'px';
+  cv.style.height = H + 'px';
+  if (gl) rebuildFBOs();
+}
+window.addEventListener('resize', resize);
+
+function bindQuad(prog) {
+  gl.bindBuffer(gl.ARRAY_BUFFER, quadVBO);
+  const loc = gl.getAttribLocation(prog, 'aPos');
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+}
+
+function renderWebGL() {
+  if (!gl || !fboLiquid) return;
+
+  const fw = cv.width;
+  const fh = cv.height;
+  const pal = PALETTES[S.palette].c;
+
+  const vB = bands.bass * visGain;
+  const vL = bands.low  * visGain;
+  const vM = bands.mid  * visGain;
+  const vH = bands.high * visGain;
+  const vA = bands.air  * visGain;
+  const vLvl = bands.level * visGain;
+
+  // --- PASS 1: LIQUID SIMULATION -> fboLiquid ---
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fboLiquid.fb);
+  gl.viewport(0, 0, fw, fh);
+  gl.useProgram(progLiquid);
+  bindQuad(progLiquid);
+
+  gl.uniform2f(gl.getUniformLocation(progLiquid, 'uRes'), fw, fh);
+  gl.uniform1f(gl.getUniformLocation(progLiquid, 'uTime'), S.flowTime);
+  gl.uniform1f(gl.getUniformLocation(progLiquid, 'uColorPhase'), S.colorPhase);
+  gl.uniform1i(gl.getUniformLocation(progLiquid, 'uMode'), S.mode);
+  gl.uniform1f(gl.getUniformLocation(progLiquid, 'uSpeed'), S.speed);
+  gl.uniform1f(gl.getUniformLocation(progLiquid, 'uTurb'), S.turbulence);
+  gl.uniform1f(gl.getUniformLocation(progLiquid, 'uWave'), S.wave);
+  gl.uniform1f(gl.getUniformLocation(progLiquid, 'uDetail'), S.detail);
+  gl.uniform1i(gl.getUniformLocation(progLiquid, 'uRadial'), S.shape === 'radial' ? 1 : 0);
+  gl.uniform1f(gl.getUniformLocation(progLiquid, 'uZoom'), S.zoomMode === 'fit' ? 1.65 : 0.92);
+
+  gl.uniform1f(gl.getUniformLocation(progLiquid, 'uBass'), vB);
+  gl.uniform1f(gl.getUniformLocation(progLiquid, 'uLow'),  vL);
+  gl.uniform1f(gl.getUniformLocation(progLiquid, 'uMid'),  vM);
+  gl.uniform1f(gl.getUniformLocation(progLiquid, 'uHigh'), vH);
+  gl.uniform1f(gl.getUniformLocation(progLiquid, 'uAir'),  vA);
+  gl.uniform1f(gl.getUniformLocation(progLiquid, 'uBeat'), beatPulse);
+
+  gl.uniform2f(gl.getUniformLocation(progLiquid, 'uTouch'), S.touchX, S.touchY);
+  gl.uniform1f(gl.getUniformLocation(progLiquid, 'uTouchActive'), S.touchActive);
+  gl.uniform1f(gl.getUniformLocation(progLiquid, 'uImpulse'), S.impulse);
+  gl.uniform2f(gl.getUniformLocation(progLiquid, 'uImpulsePos'), S.impulseX, S.impulseY);
+
+  gl.uniform3fv(gl.getUniformLocation(progLiquid, 'uCol0'), pal[0]);
+  gl.uniform3fv(gl.getUniformLocation(progLiquid, 'uCol1'), pal[1]);
+  gl.uniform3fv(gl.getUniformLocation(progLiquid, 'uCol2'), pal[2]);
+  gl.uniform3fv(gl.getUniformLocation(progLiquid, 'uCol3'), pal[3]);
+  gl.uniform3fv(gl.getUniformLocation(progLiquid, 'uCol4'), pal[4]);
+  gl.uniform1f(gl.getUniformLocation(progLiquid, 'uIrid'), S.iridescence ? 1.0 : 0.0);
+
+  gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+  // --- PASS 2: PING-PONG ECHO / FEEDBACK -> fboEcho[next] ---
+  const nextIdx = 1 - pingIdx;
+  const readFbo = fboEcho[pingIdx];
+  const writeFbo = fboEcho[nextIdx];
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, writeFbo.fb);
+  gl.viewport(0, 0, fw, fh);
+  gl.useProgram(progEcho);
+  bindQuad(progEcho);
+
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, fboLiquid.tex);
+  gl.uniform1i(gl.getUniformLocation(progEcho, 'uCurr'), 0);
+
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, readFbo.tex);
+  gl.uniform1i(gl.getUniformLocation(progEcho, 'uPrev'), 1);
+
+  gl.uniform1f(gl.getUniformLocation(progEcho, 'uEcho'), ECHO_LEVELS[S.echoIdx].val);
+  gl.uniform1f(gl.getUniformLocation(progEcho, 'uTime'), S.flowTime);
+  gl.uniform1f(gl.getUniformLocation(progEcho, 'uBass'), vB);
+  gl.uniform1f(gl.getUniformLocation(progEcho, 'uBeat'), beatPulse);
+
+  gl.drawArrays(gl.TRIANGLES, 0, 6);
+  pingIdx = nextIdx;
+
+  // --- PASS 3: POST-PROCESSING COMPOSITE -> SCREEN ---
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, fw, fh);
+  gl.useProgram(progPost);
+  bindQuad(progPost);
+
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, writeFbo.tex);
+  gl.uniform1i(gl.getUniformLocation(progPost, 'uTex'), 0);
+
+  gl.uniform2f(gl.getUniformLocation(progPost, 'uRes'), fw, fh);
+  gl.uniform1f(gl.getUniformLocation(progPost, 'uTime'), S.time);
+  gl.uniform1f(gl.getUniformLocation(progPost, 'uKaleido'), S.kSegments);
+  gl.uniform1f(gl.getUniformLocation(progPost, 'uBloom'), S.bloom ? 1.0 : 0.0);
+  gl.uniform1f(gl.getUniformLocation(progPost, 'uBeat'), beatPulse);
+  gl.uniform1f(gl.getUniformLocation(progPost, 'uBeatFx'), S.beatFx ? 1.0 : 0.0);
+  gl.uniform1f(gl.getUniformLocation(progPost, 'uIrid'), S.iridescence ? 1.0 : 0.0);
+  gl.uniform1f(gl.getUniformLocation(progPost, 'uLevel'), vLvl);
+
+  gl.drawArrays(gl.TRIANGLES, 0, 6);
+}
+
+/* =========================================================
+   SIMULATION UPDATE & AUTO-MORPH
+   ========================================================= */
+let autoTimer = 0;
+
+function updateSimulation(dt) {
+  const vB = bands.bass * visGain;
+  const vM = bands.mid  * visGain;
+
+  // Auto-morph smoothly evolves speed, turbulence, and wave frequency
+  if (S.auto) {
+    autoTimer -= dt;
+    if (autoTimer <= 0 || (beatPulse > 0.94 && Math.random() < 0.22)) {
+      S.speedT      = +(0.55 + Math.random() * 1.45).toFixed(2);
+      S.turbulenceT = +(0.60 + Math.random() * 2.10).toFixed(2);
+      S.waveT       = +(1.50 + Math.random() * 5.50).toFixed(1);
+      autoTimer = 3.2 + Math.random() * 4.5;
+    }
+  }
+
+  const k = Math.min(1, dt * 1.4);
+  S.speed      += (S.speedT - S.speed) * k;
+  S.turbulence += (S.turbulenceT - S.turbulence) * k;
+  S.wave       += (S.waveT - S.wave) * k;
+
+  // Advance fluid advection time modulated by audio energy
+  S.flowTime += dt * S.speed * (0.45 + vB * 1.45 + vM * 0.65 + beatPulse * 0.85);
+
+  // Advance color cycle phase
+  if (S.colorCycle) {
+    S.colorPhase = (S.colorPhase + dt * (0.045 + vM * 0.12 + beatPulse * 0.06)) % 1.0;
+  }
+
+  // Decay interactive touch & impulse
+  S.touchActive *= Math.pow(0.06, dt);
+  S.impulse     *= Math.pow(0.14, dt);
+}
+
+/* =========================================================
+   DIRECT CANVAS POINTER / TOUCH INTERACTION (HOST / SOLO)
+   ========================================================= */
+let isCanvasDragging = false;
+function handleCanvasPointer(e, isDown) {
+  if (MP.role === 'controller' || MP.role === 'viewer') return;
+  const rect = cv.getBoundingClientRect();
+  const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  const ny = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
+  S.touchX = nx;
+  S.touchY = ny;
+  S.touchActive = 1.0;
+  if (isDown) {
+    S.impulseX = nx;
+    S.impulseY = ny;
+    S.impulse = 1.0;
+  }
+}
+cv.addEventListener('pointerdown', (e) => {
+  isCanvasDragging = true;
+  handleCanvasPointer(e, true);
+});
+cv.addEventListener('pointermove', (e) => {
+  if (!isCanvasDragging) return;
+  handleCanvasPointer(e, false);
+});
+window.addEventListener('pointerup', () => { isCanvasDragging = false; });
+window.addEventListener('pointercancel', () => { isCanvasDragging = false; });
+
+/* =========================================================
+   MULTIPLAYER / REMOTE (PeerJS P2P)
+   ========================================================= */
+const MP = {
+  peer: null,
+  role: null,
+  roomCode: null,
+  hostConn: null,
+  connections: [],
+  connected: false,
+
+  generateCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code = '';
+    for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+    return code;
+  },
+
+  host() {
+    return new Promise((resolve, reject) => {
+      if (typeof Peer === 'undefined') { reject(new Error('PeerJS no disponible')); return; }
+      this.role = 'host';
+      this.roomCode = this.generateCode();
+      this.peer = new Peer(PEER_PREFIX + this.roomCode, { debug: 1 });
+      const timeout = setTimeout(() => reject(new Error('Timeout al crear sala')), 15000);
+
+      this.peer.on('open', () => { clearTimeout(timeout); resolve(this.roomCode); });
+      this.peer.on('error', (err) => { clearTimeout(timeout); reject(err); });
+
+      this.peer.on('connection', (conn) => {
+        let entry = null;
+        conn.on('data', (data) => {
+          if (!entry) {
+            if (!data || data.type !== 'HELLO') { try { conn.close(); } catch(e){} return; }
+            entry = { conn, role: data.role };
+            this.connections.push(entry);
+            conn.on('close', () => {
+              this.connections = this.connections.filter(c => c.conn !== conn);
+              updateRoomBadgeStatus();
+            });
+            try { conn.send(buildStatePacket()); } catch(e){}
+            updateRoomBadgeStatus();
+            return;
+          }
+          handleRemoteData(entry, data);
+        });
+      });
+    });
+  },
+
+  join(code, role) {
+    return new Promise((resolve, reject) => {
+      if (typeof Peer === 'undefined') { reject(new Error('PeerJS no disponible')); return; }
+      this.role = role;
+      this.roomCode = code;
+      this.peer = new Peer({ debug: 1 });
+      const timeout = setTimeout(() => reject(new Error('Timeout de conexión')), 15000);
+
+      this.peer.on('open', () => {
+        this.hostConn = this.peer.connect(PEER_PREFIX + code.toUpperCase(), { reliable: true });
+        this.hostConn.on('open', () => {
+          clearTimeout(timeout);
+          this.connected = true;
+          this.hostConn.send({ type: 'HELLO', role });
+          this.hostConn.on('data', (data) => handleHostData(data));
+          this.hostConn.on('close', () => handleDisconnect());
+          resolve();
+        });
+        this.hostConn.on('error', (err) => { clearTimeout(timeout); reject(err); });
+      });
+      this.peer.on('error', (err) => { clearTimeout(timeout); reject(err); });
+    });
+  },
+
+  broadcast(data) {
+    this.connections.forEach(e => {
+      if (e.conn.open) { try { e.conn.send(data); } catch(err){} }
+    });
+  },
+
+  send(data) {
+    if (this.hostConn && this.hostConn.open) {
+      try { this.hostConn.send(data); } catch(err){}
+    }
+  },
+
+  cleanup() {
+    this.connections.forEach(e => { try { e.conn.close(); } catch(err){} });
+    this.connections = [];
+    if (this.hostConn) { try { this.hostConn.close(); } catch(err){} this.hostConn = null; }
+    if (this.peer) { try { this.peer.destroy(); } catch(err){} this.peer = null; }
+    this.role = null;
+    this.roomCode = null;
+    this.connected = false;
+  }
+};
+
+let hostTime = 0, hostLastRecv = 0;
+
+function buildStatePacket() {
+  return {
+    type: 'STATE',
+    time: S.time,
+    flowTime: S.flowTime,
+    colorPhase: S.colorPhase,
+    mode: S.mode,
+    speed: S.speed,
+    speedT: S.speedT,
+    turbulence: S.turbulence,
+    turbulenceT: S.turbulenceT,
+    wave: S.wave,
+    waveT: S.waveT,
+    detail: S.detail,
+    shape: S.shape,
+    zoomMode: S.zoomMode,
+    palette: S.palette,
+    echoIdx: S.echoIdx,
+    bloom: S.bloom,
+    kSegments: S.kSegments,
+    beatFx: S.beatFx,
+    iridescence: S.iridescence,
+    colorCycle: S.colorCycle,
+    auto: S.auto,
+    paused: S.paused,
+    hud: S.hud,
+    audioMode: audioMode,
+    masterGain: masterGain,
+    touchX: S.touchX,
+    touchY: S.touchY,
+    touchActive: S.touchActive,
+    impulse: S.impulse,
+    impulseX: S.impulseX,
+    impulseY: S.impulseY,
+    bands: {
+      bass: bands.bass, low: bands.low, mid: bands.mid,
+      high: bands.high, air: bands.air, level: bands.level
+    },
+    beatPulse: beatPulse
+  };
+}
+
+function applyStatePacket(st) {
+  S.mode        = st.mode;
+  S.speed       = st.speed;
+  S.speedT      = st.speedT;
+  S.turbulence  = st.turbulence;
+  S.turbulenceT = st.turbulenceT;
+  S.wave        = st.wave;
+  S.waveT       = st.waveT;
+  S.detail      = st.detail;
+  S.shape       = st.shape;
+  S.zoomMode    = st.zoomMode;
+  S.palette     = st.palette;
+  S.echoIdx     = st.echoIdx;
+  S.bloom       = st.bloom;
+  S.kSegments   = st.kSegments;
+  S.beatFx      = st.beatFx;
+  S.iridescence = st.iridescence;
+  S.colorCycle  = st.colorCycle;
+  S.auto        = st.auto;
+  S.paused      = st.paused;
+  S.flowTime    = st.flowTime;
+  S.colorPhase  = st.colorPhase;
+  masterGain    = st.masterGain;
+
+  S.touchX      = st.touchX;
+  S.touchY      = st.touchY;
+  S.touchActive = st.touchActive;
+  S.impulse     = st.impulse;
+  S.impulseX    = st.impulseX;
+  S.impulseY    = st.impulseY;
+
+  if (st.hud !== undefined) S.hud = st.hud;
+  if (st.audioMode !== undefined) audioMode = st.audioMode;
+
+  Object.assign(bands, st.bands);
+  beatPulse = st.beatPulse;
+  visGain = Math.min(2.2, Math.max(0.1, masterGain / 1.35));
+
+  hostTime = st.time;
+  hostLastRecv = performance.now();
+}
+
+function handleRemoteData(entry, data) {
+  if (!data || data.type !== 'CMD') return;
+  handleAction(data.act, data.val);
+  MP.broadcast(buildStatePacket());
+}
+
+function handleHostData(data) {
+  if (!data) return;
+  if (data.type === 'STATE') {
+    applyStatePacket(data);
+    if (MP.role === 'controller') {
+      updateControllerLabels();
+    }
+  }
+}
+
+function handleDisconnect() {
+  MP.connected = false;
+  showErrorBanner('CONEXIÓN PERDIDA', 'El host se desconectó o la sala ya no está disponible.');
+  updateRoomBadgeStatus();
+}
+
+/* =========================================================
+   ACTION DISPATCHER
+   ========================================================= */
+function handleAction(act, val) {
+  switch (act) {
+    case 'mode':
+      S.mode = ((typeof val === 'number' ? val : 0) % 5 + 5) % 5;
+      break;
+    case 'xy':
+      if (val && typeof val.x === 'number' && typeof val.y === 'number') {
+        S.touchX = Math.max(-1, Math.min(1, val.x));
+        S.touchY = Math.max(-1, Math.min(1, val.y));
+        S.touchActive = 1.0;
+        if (val.tap) {
+          S.impulseX = S.touchX;
+          S.impulseY = S.touchY;
+          S.impulse = 1.0;
+        }
+      }
+      break;
+    case 'speed-up':
+      S.auto = false;
+      S.speedT = Math.min(3.5, +(S.speedT + 0.15).toFixed(2));
+      break;
+    case 'speed-down':
+      S.auto = false;
+      S.speedT = Math.max(0.1, +(S.speedT - 0.15).toFixed(2));
+      break;
+    case 'turb-up':
+      S.auto = false;
+      S.turbulenceT = Math.min(4.0, +(S.turbulenceT + 0.2).toFixed(2));
+      break;
+    case 'turb-down':
+      S.auto = false;
+      S.turbulenceT = Math.max(0.0, +(S.turbulenceT - 0.2).toFixed(2));
+      break;
+    case 'wave-up':
+      S.auto = false;
+      S.waveT = Math.min(12.0, +(S.waveT + 0.5).toFixed(1));
+      break;
+    case 'wave-down':
+      S.auto = false;
+      S.waveT = Math.max(0.5, +(S.waveT - 0.5).toFixed(1));
+      break;
+    case 'detail-up':
+      S.detail = Math.min(6, S.detail + 1);
+      break;
+    case 'detail-down':
+      S.detail = Math.max(2, S.detail - 1);
+      break;
+    case 'impulse':
+      S.impulseX = (Math.random() - 0.5) * 0.8;
+      S.impulseY = (Math.random() - 0.5) * 0.8;
+      S.impulse = 1.0;
+      beatPulse = 1.0;
+      break;
+    case 'echo':
+      S.echoIdx = (S.echoIdx + 1) % ECHO_LEVELS.length;
+      if (S.echoIdx === 0) clearFBOs();
+      break;
+    case 'kaleido': {
+      const idx = K_CYCLE.indexOf(S.kSegments);
+      S.kSegments = K_CYCLE[(idx + 1) % K_CYCLE.length];
+      break;
+    }
+    case 'bloom':
+      S.bloom = !S.bloom;
+      break;
+    case 'iridescence':
+      S.iridescence = !S.iridescence;
+      break;
+    case 'beatfx':
+      S.beatFx = !S.beatFx;
+      break;
+    case 'auto':
+      S.auto = !S.auto;
+      break;
+    case 'shape':
+      S.shape = S.shape === 'flow' ? 'radial' : 'flow';
+      break;
+    case 'zoom':
+      S.zoomMode = S.zoomMode === 'fill' ? 'fit' : 'fill';
+      break;
+    case 'pause':
+      S.paused = !S.paused;
+      break;
+    case 'palette':
+      S.palette = (S.palette + 1) % PALETTES.length;
+      break;
+    case 'colorcycle':
+      S.colorCycle = !S.colorCycle;
+      break;
+    case 'gain-up':
+      masterGain = Math.min(4.0, +(masterGain + 0.15).toFixed(2));
+      break;
+    case 'gain-down':
+      masterGain = Math.max(0.3, +(masterGain - 0.15).toFixed(2));
+      break;
+    case 'mic':
+      toggleMic();
+      break;
+    case 'hud':
+      toggleHUD();
+      break;
+    case 'screenshot':
+      screenshot();
+      break;
+    case 'fullscreen':
+      toggleFullscreen();
+      break;
+    case 'random':
+      randomize();
+      break;
+    case 'reset':
+      resetAll();
+      break;
+  }
+}
+
+function randomize() {
+  S.mode        = Math.floor(Math.random() * 5);
+  S.speedT      = +(0.5 + Math.random() * 1.8).toFixed(2);
+  S.turbulenceT = +(0.5 + Math.random() * 2.5).toFixed(2);
+  S.waveT       = +(1.5 + Math.random() * 6.5).toFixed(1);
+  S.detail      = 3 + Math.floor(Math.random() * 4);
+  S.palette     = Math.floor(Math.random() * PALETTES.length);
+  S.shape       = Math.random() < 0.35 ? 'radial' : 'flow';
+  S.iridescence = Math.random() < 0.75;
+  S.impulseX    = 0;
+  S.impulseY    = 0;
+  S.impulse     = 1.0;
+}
+
+function resetAll() {
+  S.mode = 0;
+  S.paused = false;
+  S.auto = true;
+  S.speed = 1.0; S.speedT = 1.0;
+  S.turbulence = 1.25; S.turbulenceT = 1.25;
+  S.wave = 3.5; S.waveT = 3.5;
+  S.detail = 4;
+  S.shape = 'flow';
+  S.zoomMode = 'fill';
+  S.palette = 0;
+  S.echoIdx = 2;
+  S.bloom = true;
+  S.kSegments = 0;
+  S.beatFx = false;
+  S.iridescence = true;
+  S.colorCycle = true;
+  S.touchActive = 0;
+  S.impulse = 0;
+  masterGain = 1.35;
+  clearFBOs();
+}
+
+/* =========================================================
+   MAIN RENDER LOOP
+   ========================================================= */
+let last = performance.now();
+let hudTick = 0;
+let stateFrame = 0;
+
+function loop(now) {
+  requestAnimationFrame(loop);
+
+  let dt = (now - last) / 1000;
+  last = now;
+  if (dt > 0.06) dt = 0.06;
+  if (dt < 0) dt = 0;
+
+  if (MP.role === 'controller') {
+    return;
+  }
+
+  if (MP.role === 'viewer') {
+    if (!S.paused) {
+      S.time += dt;
+      S.flowTime += dt * S.speed * 0.6;
+      S.touchActive *= Math.pow(0.06, dt);
+      S.impulse     *= Math.pow(0.14, dt);
+    }
+    if (hostLastRecv > 0) {
+      const estimated = hostTime + (performance.now() - hostLastRecv) / 1000;
+      const drift = estimated - S.time;
+      if (Math.abs(drift) > 0.35) S.time = estimated;
+      else S.time += drift * 0.06;
+    }
+  } else {
+    // HOST or SOLO
+    if (!S.paused) S.time += dt;
+    updateAudio(dt, S.time);
+    if (!S.paused) updateSimulation(dt);
+
+    if (MP.role === 'host') {
+      stateFrame++;
+      if (stateFrame % 2 === 0 && MP.connections.length > 0) {
+        MP.broadcast(buildStatePacket());
+      }
+    }
+  }
+
+  renderWebGL();
+
+  if (++hudTick % 4 === 0 && (MP.role === 'host' || MP.role === null)) {
+    updateHUD();
+  }
+}
+
+/* =========================================================
+   HUD UPDATES
+   ========================================================= */
+const statusEl = document.getElementById('status');
+const audioModeEl = document.getElementById('audioMode');
+const metersEls = [0,1,2,3,4].map(i => document.getElementById('mb' + i));
+
+function updateHUD() {
+  if (!statusEl) return;
+  const bloomTag = S.bloom ? '<b>ON</b>' : '<span class="off">off</span>';
+  const fxTag    = S.beatFx ? '<b>ON</b>' : '<span class="off">off</span>';
+  const iridTag  = S.iridescence ? '<b>ON</b>' : '<span class="off">off</span>';
+  const kalTag   = S.kSegments > 0 ? '<b>' + S.kSegments + '</b>' : '<span class="off">off</span>';
+  const echoTag  = S.echoIdx > 0 ? '<b>' + ECHO_LEVELS[S.echoIdx].name + '</b>' : '<span class="off">off</span>';
+
+  statusEl.innerHTML =
+    'MODO <b>' + (S.mode + 1) + '</b> · <b>' + MODE_NAMES[S.mode] + '</b><br>' +
+    'VEL <b>' + S.speed.toFixed(2) + '</b> · TURB <b>' + S.turbulence.toFixed(2) + '</b> · ONDA <b>' + S.wave.toFixed(1) + '</b> · ' +
+    S.shape.toUpperCase() + ' · ' + S.zoomMode.toUpperCase() +
+    (S.auto ? ' <i>AUTO</i>' : '') + (S.paused ? ' <i>PAUSA</i>' : '') + '<br>' +
+    'PALETA <b>' + PALETTES[S.palette].name + '</b> · ECHO ' + echoTag + ' · GAIN <b>×' + masterGain.toFixed(2) + '</b><br>' +
+    'BLOOM ' + bloomTag + ' · KAL ' + kalTag + ' · OIL ' + iridTag + ' · FX ' + fxTag;
+
+  for (let i = 0; i < 5; i++) {
+    const shown = Math.tanh(bands[BKEYS[i]] * masterGain * 0.9);
+    metersEls[i].style.width = (shown * 100).toFixed(1) + '%';
+  }
+}
+
+function updateAudioLabel() {
+  if (!audioModeEl) return;
+  audioModeEl.innerHTML = audioMode === 'mic'
+    ? 'AUDIO · <b>MICRÓFONO</b>'
+    : 'AUDIO · <b>SINTÉTICO</b>';
+}
+
+/* =========================================================
+   FULLSCREEN & HUD TOGGLE
+   ========================================================= */
+let pendingFullscreen = false;
+let hostToastTimer = null;
+
+function showHostToast(msg, duration) {
+  duration = duration || 6000;
+  let el = document.getElementById('hostToast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'hostToast';
+    el.addEventListener('click', () => {
+      if (pendingFullscreen) {
+        pendingFullscreen = false;
+        el.classList.remove('show');
+        document.documentElement.requestFullscreen().catch(() => {});
+      }
+    });
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(hostToastTimer);
+  hostToastTimer = setTimeout(() => { el.classList.remove('show'); }, duration);
+}
+
+function hideHostToast() {
+  const el = document.getElementById('hostToast');
+  if (el) el.classList.remove('show');
+  pendingFullscreen = false;
+}
+
+function toggleFullscreen() {
+  if (document.fullscreenElement) {
+    const p = document.exitFullscreen();
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+    hideHostToast();
+    return;
+  }
+  if (typeof document.documentElement.requestFullscreen !== 'function') {
+    showHostToast('PANTALLA COMPLETA NO SOPORTADA', 5000);
+    return;
+  }
+  const p = document.documentElement.requestFullscreen();
+  if (p && typeof p.catch === 'function') {
+    p.catch(() => {
+      pendingFullscreen = true;
+      showHostToast('HAZ CLIC AQUÍ O PULSA F EN LA PC', 12000);
+    });
+  }
+}
+
+document.addEventListener('fullscreenchange', () => {
+  if (document.fullscreenElement) hideHostToast();
+});
+
+function toggleHUD() {
+  S.hud = !S.hud;
+  document.body.classList.toggle('hud-hidden', !S.hud);
+  document.querySelectorAll('.ui').forEach(el => {
+    el.classList.toggle('hidden', !S.hud);
+  });
+  if (MP.role === 'host') {
+    document.getElementById('roomBadge').classList.toggle('hidden', !S.hud);
+  }
+}
+
+function screenshot() {
+  renderWebGL();
+  const a = document.createElement('a');
+  a.download = 'liquid_vj_' + Date.now() + '.png';
+  a.href = cv.toDataURL('image/png');
+  a.click();
+}
+
+/* =========================================================
+   KEYBOARD SHORTCUTS (HOST / SOLO)
+   ========================================================= */
+window.addEventListener('keydown', (e) => {
+  if (MP.role === 'controller' || MP.role === 'viewer') return;
+  const k = e.key;
+  if (k >= '1' && k <= '5') { handleAction('mode', parseInt(k, 10) - 1); e.preventDefault(); return; }
+
+  switch (k) {
+    case 'ArrowRight': handleAction('speed-up'); e.preventDefault(); break;
+    case 'ArrowLeft':  handleAction('speed-down'); e.preventDefault(); break;
+    case 'ArrowUp':    handleAction('turb-up'); e.preventDefault(); break;
+    case 'ArrowDown':  handleAction('turb-down'); e.preventDefault(); break;
+    case 'q': case 'Q': handleAction('wave-down'); break;
+    case 'w': case 'W': handleAction('wave-up'); break;
+    case 'i': case 'I': case ' ': case 'Spacebar': case 'Enter':
+      handleAction('impulse'); e.preventDefault(); break;
+    case 'x': case 'X': handleAction('zoom'); break;
+    case 'a': case 'A': handleAction('auto'); break;
+    case 'c': case 'C': handleAction('palette'); break;
+    case 'e': case 'E': handleAction('echo'); break;
+    case 'l': case 'L': handleAction('bloom'); break;
+    case 'k': case 'K': handleAction('kaleido'); break;
+    case 'j': case 'J': handleAction('beatfx'); break;
+    case 'v': case 'V': handleAction('iridescence'); break;
+    case 'z': case 'Z': handleAction('colorcycle'); break;
+    case 'g': case 'G': handleAction('shape'); break;
+    case 'm': case 'M': handleAction('mic'); break;
+    case 'f': case 'F': handleAction('fullscreen'); break;
+    case 'h': case 'H': handleAction('hud'); break;
+    case 'p': case 'P': handleAction('pause'); break;
+    case 'r': case 'R': handleAction('random'); break;
+    case 's': case 'S': handleAction('screenshot'); break;
+    case '0': handleAction('reset'); break;
+    case '[': handleAction('gain-down'); break;
+    case ']': handleAction('gain-up'); break;
+    case '+': case '=': handleAction('detail-up'); break;
+    case '-': case '_': handleAction('detail-down'); break;
+  }
+}, { passive: false });
+
+/* =========================================================
+   CONTROLLER UI (TOUCH + XY PAD)
+   ========================================================= */
+let controllerInitialized = false;
+
+function setupControllerUI() {
+  if (controllerInitialized) return;
+  controllerInitialized = true;
+
+  // Mode buttons
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      const m = parseInt(btn.dataset.mode, 10);
+      MP.send({ type: 'CMD', act: 'mode', val: m });
+      highlightMode(m);
+    });
+  });
+
+  // Action & Hold-to-repeat buttons
+  document.querySelectorAll('.grid-btn, .param-step').forEach(btn => {
+    const act = btn.dataset.act;
+    if (!act) return;
+    let repeatTimer = null;
+    const holdActions = ['speed-up','speed-down','turb-up','turb-down','wave-up','wave-down','gain-up','gain-down'];
+
+    const fire = () => MP.send({ type: 'CMD', act });
+
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      fire();
+      if (holdActions.includes(act)) {
+        repeatTimer = setInterval(fire, 110);
+      }
+    });
+    const stop = () => {
+      if (repeatTimer) { clearInterval(repeatTimer); repeatTimer = null; }
+    };
+    btn.addEventListener('pointerup', stop);
+    btn.addEventListener('pointerleave', stop);
+    btn.addEventListener('pointercancel', stop);
+  });
+
+  // XY Touch Pad
+  const xyPad = document.getElementById('xyPad');
+  const xyPuck = document.getElementById('xyPuck');
+  const xyReadout = document.getElementById('xyReadout');
+  let padActive = false;
+  let lastPadSend = 0;
+
+  function updateXYPad(e, isTap) {
+    const rect = xyPad.getBoundingClientRect();
+    const rx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const ry = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+    const nx = rx * 2 - 1;
+    const ny = -(ry * 2 - 1);
+
+    xyPuck.style.left = (rx * 100).toFixed(1) + '%';
+    xyPuck.style.top  = (ry * 100).toFixed(1) + '%';
+    if (xyReadout) xyReadout.textContent = `X ${nx.toFixed(2)} · Y ${ny.toFixed(2)}`;
+
+    const now = performance.now();
+    if (isTap || now - lastPadSend > 28) {
+      lastPadSend = now;
+      MP.send({ type: 'CMD', act: 'xy', val: { x: nx, y: ny, tap: !!isTap } });
+    }
+  }
+
+  xyPad.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    padActive = true;
+    xyPad.classList.add('active');
+    try { xyPad.setPointerCapture(e.pointerId); } catch(_){}
+    updateXYPad(e, true);
+  });
+
+  xyPad.addEventListener('pointermove', (e) => {
+    if (!padActive) return;
+    e.preventDefault();
+    updateXYPad(e, false);
+  });
+
+  const endPad = () => {
+    padActive = false;
+    xyPad.classList.remove('active');
+  };
+  xyPad.addEventListener('pointerup', endPad);
+  xyPad.addEventListener('pointercancel', endPad);
+}
+
+function highlightMode(m) {
+  document.querySelectorAll('.mode-btn').forEach(b => {
+    b.classList.toggle('active', parseInt(b.dataset.mode, 10) === m);
+  });
+  const el = document.getElementById('ctrlModeLabel');
+  if (el) el.textContent = MODE_NAMES[m] || '—';
+}
+
+function updateControllerLabels() {
+  highlightMode(S.mode);
+
+  const spEl = document.getElementById('val-speed');
+  const tbEl = document.getElementById('val-turb');
+  const wvEl = document.getElementById('val-wave');
+  const dtEl = document.getElementById('val-detail');
+  if (spEl) spEl.textContent = S.speedT.toFixed(2);
+  if (tbEl) tbEl.textContent = S.turbulenceT.toFixed(2);
+  if (wvEl) wvEl.textContent = S.waveT.toFixed(1);
+  if (dtEl) dtEl.textContent = String(S.detail);
+
+  const echoBtn = document.getElementById('btn-echo');
+  if (echoBtn) {
+    echoBtn.textContent = 'ECHO · ' + ECHO_LEVELS[S.echoIdx].name;
+    echoBtn.classList.toggle('on', S.echoIdx > 0);
+  }
+
+  const kalBtn = document.getElementById('btn-kal');
+  if (kalBtn) {
+    kalBtn.textContent = 'KAL · ' + (S.kSegments > 0 ? S.kSegments : 'OFF');
+    kalBtn.classList.toggle('on', S.kSegments > 0);
+  }
+
+  const bloomBtn = document.getElementById('btn-bloom');
+  if (bloomBtn) bloomBtn.classList.toggle('on', S.bloom);
+
+  const iridBtn = document.getElementById('btn-irid');
+  if (iridBtn) iridBtn.classList.toggle('on', S.iridescence);
+
+  const fxBtn = document.getElementById('btn-beatfx');
+  if (fxBtn) fxBtn.classList.toggle('on', S.beatFx);
+
+  const autoBtn = document.getElementById('btn-auto');
+  if (autoBtn) autoBtn.classList.toggle('on', S.auto);
+
+  const shapeBtn = document.getElementById('btn-shape');
+  if (shapeBtn) shapeBtn.textContent = 'FORMA · ' + S.shape.toUpperCase();
+
+  const zoomBtn = document.getElementById('btn-zoom');
+  if (zoomBtn) zoomBtn.textContent = 'ZOOM · ' + S.zoomMode.toUpperCase();
+
+  const pauseBtn = document.getElementById('btn-pause');
+  if (pauseBtn) {
+    pauseBtn.textContent = S.paused ? '▶ REANUDAR' : '⏸ PAUSA';
+    pauseBtn.classList.toggle('on', S.paused);
+  }
+
+  const micBtn = document.getElementById('btn-mic');
+  if (micBtn) {
+    micBtn.textContent = (audioMode === 'mic') ? '🎤 MIC ON' : '🎤 MIC OFF';
+    micBtn.classList.toggle('on', audioMode === 'mic');
+  }
+
+  const palBtn = document.getElementById('btn-palette');
+  if (palBtn) palBtn.textContent = 'PALETA · ' + PALETTES[S.palette].name;
+
+  const ccBtn = document.getElementById('btn-ccycle');
+  if (ccBtn) ccBtn.classList.toggle('on', S.colorCycle);
+
+  const hudBtn = document.getElementById('btn-hud');
+  if (hudBtn) {
+    hudBtn.textContent = S.hud ? 'HUD ON' : 'HUD OFF';
+    hudBtn.classList.toggle('on', S.hud);
+  }
+}
+
+/* =========================================================
+   ROLE SELECTION & NAVIGATION
+   ========================================================= */
+function setRole(role) {
+  document.body.classList.remove('role-none','role-host','role-viewer','role-controller');
+  document.body.classList.add('role-' + role);
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(el => el.classList.add('hidden'));
+  if (id) document.getElementById(id).classList.remove('hidden');
+}
+
+function backToLanding() {
+  MP.cleanup();
+  setRole('none');
+  showScreen('landing');
+  document.getElementById('roomBadge').classList.add('hidden');
+  hideHostToast();
+}
+
+function dismissErrorAndHome() {
+  document.getElementById('errorBanner').classList.remove('show');
+  backToLanding();
+}
+
+function showErrorBanner(title, text) {
+  document.getElementById('errTitle').textContent = title;
+  document.getElementById('errText').textContent = text;
+  document.getElementById('errorBanner').classList.add('show');
+}
+
+function showRoomBadge(code, roleLabel) {
+  const rb = document.getElementById('roomBadge');
+  document.getElementById('rb-code').textContent = code || '------';
+  document.getElementById('rb-role').textContent = roleLabel || '';
+  if (MP.role === 'host') {
+    rb.classList.toggle('hidden', !S.hud);
+  } else {
+    rb.classList.remove('hidden');
+  }
+  updateRoomBadgeStatus();
+}
+
+function updateRoomBadgeStatus() {
+  const dot = document.getElementById('rb-status');
+  if (!dot) return;
+  let online = false;
+  if (MP.role === 'host') online = MP.connections.length > 0;
+  else if (MP.role === 'controller' || MP.role === 'viewer') online = MP.connected;
+  dot.classList.toggle('online', online);
+}
+
+let pendingRole = null;
+
+function showJoinScreen(role) {
+  pendingRole = role;
+  setRole('none');
+  showScreen('joinScreen');
+  const title = document.getElementById('joinTitle');
+  title.textContent = (role === 'controller') ? 'CONECTAR · CONTROLAR' : 'CONECTAR · VER VISUAL';
+  document.getElementById('codeInput').value = '';
+  document.getElementById('joinErr').textContent = '';
+  document.getElementById('joinLoading').textContent = '';
+}
+
+function submitJoin() {
+  const code = document.getElementById('codeInput').value.trim().toUpperCase();
+  const errEl = document.getElementById('joinErr');
+  const loadEl = document.getElementById('joinLoading');
+  errEl.textContent = '';
+  loadEl.textContent = '';
+
+  if (code.length !== 6) { errEl.textContent = 'El código debe tener 6 caracteres.'; return; }
+  if (!pendingRole) { errEl.textContent = 'Rol no definido.'; return; }
+
+  loadEl.textContent = 'Conectando...';
+
+  MP.join(code, pendingRole).then(() => {
+    if (pendingRole === 'controller') {
+      setRole('controller');
+      showScreen(null);
+      showRoomBadge(code, 'CONTROL');
+      document.getElementById('ctrlRoom').textContent = code;
+      const dot = document.getElementById('ctrlDot');
+      if (dot) dot.classList.add('online');
+      updateControllerLabels();
+      setupControllerUI();
+    } else {
+      setRole('viewer');
+      showScreen(null);
+      showRoomBadge(code, 'VIEW');
+      resize();
+    }
+    updateRoomBadgeStatus();
+  }).catch((err) => {
+    loadEl.textContent = '';
+    errEl.textContent = 'Error: ' + (err.message || 'No se pudo conectar. Verifica el código.');
+  });
+}
+
+async function startAsHost() {
+  setRole('host');
+  showScreen(null);
+  document.getElementById('roomBadge').classList.remove('hidden');
+  document.getElementById('rb-code').textContent = '···';
+  document.getElementById('rb-role').textContent = 'HOST';
+
+  ['top','meters','help','audioMode'].forEach(id => {
+    document.getElementById(id).classList.remove('hidden');
+  });
+
+  resize();
+
+  try {
+    const code = await MP.host();
+    showRoomBadge(code, 'HOST');
+    updateRoomBadgeStatus();
+  } catch (err) {
+    showRoomBadge('LOCAL', 'HOST');
+    console.warn('PeerJS host failed:', err);
+  }
+}
+
+function startSoloMode() {
+  MP.cleanup();
+  setRole('host');
+  showScreen(null);
+  document.getElementById('roomBadge').classList.add('hidden');
+  ['top','meters','help','audioMode'].forEach(id => {
+    document.getElementById(id).classList.remove('hidden');
+  });
+  resize();
+}
+
+window.startAsHost         = startAsHost;
+window.showJoinScreen      = showJoinScreen;
+window.startSoloMode       = startSoloMode;
+window.submitJoin          = submitJoin;
+window.backToLanding       = backToLanding;
+window.dismissErrorAndHome = dismissErrorAndHome;
+
+/* =========================================================
+   INIT
+   ========================================================= */
+function init() {
+  if (!initWebGL()) return;
+  resize();
+  updateAudioLabel();
+  updateHUD();
+  setRole('none');
+  requestAnimationFrame(loop);
+}
+
+init();
+
+})();
+</script>
+</body>
+</html>
