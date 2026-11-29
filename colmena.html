@@ -1,882 +1,1759 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Live Visual Engine - Najarro X</title>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    
-    <style>
-        :root {
-            --bg: #ffffff;
-            --fg: #000000;
-            --ui-bg: rgba(255, 255, 255, 0.9);
-            --ui-border: rgba(0, 0, 0, 0.2);
-            --accent: #ff0000;
-        }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover, user-scalable=no">
+<title>COLMENA · VJ ENGINE · NAJARRO X</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.0/dist/peerjs.min.js"></script>
+<style>
+  :root {
+    --bg: #000000;
+    --fg: #ffffff;
+    --ui-bg: rgba(0, 0, 0, 0.85);
+    --ui-border: rgba(255, 255, 255, 0.2);
+    --accent: #00ffcc;
 
-        body.night-mode {
-            --bg: #000000;
-            --fg: #ffffff;
-            --ui-bg: rgba(0, 0, 0, 0.85);
-            --ui-border: rgba(255, 255, 255, 0.2);
-            --accent: #00ffcc;
-        }
+    /* Shibuya Punk Palette */
+    --pk: #ff0055;
+    --cy: #00f0ff;
+    --yl: #ffe600;
+    --gn: #00ff88;
+    --panel: #0c0d14;
+  }
 
-        * {
-            box-sizing: border-box;
-            user-select: none;
-            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-            -webkit-tap-highlight-color: transparent; /* Evita destellos azules en móviles */
-        }
+  body.day-mode {
+    --bg: #ffffff;
+    --fg: #000000;
+    --ui-bg: rgba(255, 255, 255, 0.9);
+    --ui-border: rgba(0, 0, 0, 0.2);
+    --accent: #ff0000;
+  }
 
-        body, html {
-            margin: 0;
-            padding: 0;
-            width: 100%;
-            height: 100%;
-            background-color: var(--bg);
-            color: var(--fg);
-            overflow: hidden;
-            transition: background-color 0.3s ease;
-        }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
 
-        #glcanvas {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            z-index: 1;
-        }
+  html, body {
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    background-color: var(--bg);
+    color: var(--fg);
+    overflow: hidden;
+    font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    transition: background-color 0.25s ease;
+    touch-action: none;
+  }
 
-        /* Botón Flotante para Menú (Mobile/Desktop) */
-        #ui-toggle {
-            position: absolute;
-            bottom: 20px;
-            right: 20px;
-            width: 45px;
-            height: 45px;
-            background: var(--ui-bg);
-            border: 1px solid var(--ui-border);
-            border-radius: 50%;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            cursor: pointer;
-            z-index: 20;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
-            color: var(--fg);
-            backdrop-filter: blur(5px);
-            transition: transform 0.2s;
-        }
+  body.hud-hidden { cursor: none; }
 
-        #ui-toggle:active {
-            transform: scale(0.9);
-        }
+  #glcanvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+    display: block;
+  }
+  body.role-controller #glcanvas { display: none; }
 
-        #ui-toggle svg {
-            width: 20px;
-            height: 20px;
-            stroke: currentColor;
-            stroke-width: 2;
-        }
+  #hidden-ascii-canvas { display: none; }
 
-        /* Interfaz de Usuario Flotante */
-        #ui-panel {
-            position: absolute;
-            top: 20px;
-            left: 20px;
-            width: 320px;
-            background: var(--ui-bg);
-            border: 1px solid var(--ui-border);
-            backdrop-filter: blur(10px);
-            z-index: 10;
-            display: flex;
-            flex-direction: column;
-            border-radius: 6px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
-            transition: opacity 0.3s ease;
-        }
+  /* =========================================================
+     ROOM BADGE & HOST HUD
+     ========================================================= */
+  #roomBadge {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 0px) + 14px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(5, 6, 12, 0.85);
+    border: 1.5px solid var(--pk);
+    padding: 6px 14px;
+    font-size: 10px;
+    letter-spacing: 0.26em;
+    color: #ffb9d8;
+    box-shadow: 0 0 18px rgba(255, 0, 85, 0.45);
+    backdrop-filter: blur(6px);
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+    transition: opacity 0.3s ease, transform 0.3s ease, visibility 0.3s;
+  }
+  #roomBadge.hidden {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    transform: translate(-50%, -8px) !important;
+    pointer-events: none;
+  }
+  #roomBadge .rb-label { opacity: 0.65; }
+  #roomBadge .rb-code { font-weight: 800; font-size: 13px; color: #fff; letter-spacing: 0.32em; }
+  #roomBadge .rb-status {
+    display: inline-block; width: 8px; height: 8px;
+    background: var(--pk); box-shadow: 0 0 8px var(--pk);
+    transform: rotate(45deg);
+  }
+  #roomBadge .rb-status.online { background: var(--gn); box-shadow: 0 0 10px var(--gn); }
+  #roomBadge .rb-role { font-size: 9px; color: var(--cy); font-weight: 700; }
 
-        .ui-header {
-            padding: 12px 15px;
-            border-bottom: 1px solid var(--ui-border);
-            cursor: grab;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-weight: bold;
-            font-size: 14px;
-            letter-spacing: 1px;
-            touch-action: none; /* Previene scroll nativo al arrastrar en móviles */
-        }
+  /* HOST MINI HUD */
+  .host-ui {
+    position: fixed;
+    z-index: 15;
+    pointer-events: none;
+    transition: opacity 0.3s ease, visibility 0.3s;
+    text-shadow: 0 0 10px rgba(0,0,0,0.95);
+  }
+  .host-ui.hidden,
+  body.role-viewer .host-ui,
+  body.role-controller .host-ui,
+  body.role-none .host-ui {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
 
-        .ui-header:active { cursor: grabbing; }
+  #hostTop {
+    top: 18px;
+    left: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  #hostTitle {
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.38em;
+    color: var(--cy);
+  }
+  #hostTitle span { color: var(--pk); }
+  #hostStatus {
+    font-size: 10px;
+    line-height: 1.6;
+    letter-spacing: 0.12em;
+    color: #b8e8f5;
+  }
+  #hostStatus b { color: #fff; }
 
-        .ui-body {
-            padding: 15px;
-            max-height: 80vh;
-            overflow-y: auto;
-            display: flex;
-            flex-direction: column;
-            gap: 15px;
-        }
+  #hostHelp {
+    bottom: 18px;
+    left: 20px;
+    font-size: 9.5px;
+    letter-spacing: 0.1em;
+    color: #8fc4d6;
+    opacity: 0.8;
+    line-height: 1.7;
+  }
+  #hostHelp kbd {
+    display: inline-block;
+    padding: 1px 5px;
+    border: 1px solid rgba(0, 240, 255, 0.4);
+    background: rgba(0, 240, 255, 0.1);
+    color: #fff;
+    font-size: 9px;
+    margin-right: 4px;
+  }
 
-        /* Controles Personalizados */
-        .control-group {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
+  /* =========================================================
+     LANDING & JOIN SCREENS (SHIBUYA PUNK)
+     ========================================================= */
+  .screen {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background:
+      radial-gradient(circle at 80% 20%, rgba(255, 0, 85, 0.16) 0%, transparent 45%),
+      radial-gradient(circle at 20% 80%, rgba(0, 240, 255, 0.14) 0%, transparent 45%),
+      #040407;
+    padding: 20px;
+    gap: 14px;
+    text-align: center;
+  }
+  .screen.hidden { display: none !important; }
 
-        .control-label {
-            font-size: 11px;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            display: flex;
-            justify-content: space-between;
-        }
+  .screen h1 {
+    font-size: 18px;
+    font-weight: 900;
+    letter-spacing: 0.45em;
+    color: var(--cy);
+    text-shadow: 0 0 16px rgba(0, 240, 255, 0.5);
+  }
+  .screen h1 span { color: var(--pk); text-shadow: 0 0 16px rgba(255, 0, 85, 0.6); }
+  .screen .subtitle {
+    font-size: 9px;
+    letter-spacing: 0.35em;
+    color: var(--yl);
+    margin-bottom: 16px;
+  }
+  .screen h2 {
+    font-size: 12px;
+    letter-spacing: 0.35em;
+    color: var(--pk);
+    margin-bottom: 10px;
+  }
 
-        /* Sliders Adaptados para Touch */
-        .custom-slider {
-            width: 100%;
-            height: 8px; /* Más grueso para touch */
-            background: var(--ui-border);
-            position: relative;
-            cursor: pointer;
-            border-radius: 4px;
-            margin-top: 5px;
-            touch-action: none;
-        }
-        
-        .slider-fill {
-            height: 100%;
-            background: var(--fg);
-            width: 50%;
-            border-radius: 4px;
-            pointer-events: none;
-        }
+  .role-btn {
+    width: min(82vw, 330px);
+    padding: 16px 14px;
+    background: rgba(12, 16, 26, 0.9);
+    border: 1.5px solid var(--cy);
+    color: var(--cy);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.28em;
+    cursor: pointer;
+    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+    box-shadow: inset 0 0 14px rgba(0, 240, 255, 0.14);
+    transition: all 0.15s ease;
+  }
+  .role-btn:hover, .role-btn:active {
+    background: var(--cy);
+    color: #000;
+    box-shadow: 0 0 24px rgba(0, 240, 255, 0.6);
+  }
+  .role-btn.pink {
+    border-color: var(--pk);
+    color: #ff9ec0;
+    box-shadow: inset 0 0 14px rgba(255, 0, 85, 0.14);
+  }
+  .role-btn.pink:hover, .role-btn.pink:active {
+    background: var(--pk);
+    color: #fff;
+    box-shadow: 0 0 24px rgba(255, 0, 85, 0.6);
+  }
+  .role-btn small {
+    display: block;
+    margin-top: 5px;
+    font-size: 8px;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    opacity: 0.75;
+  }
 
-        .slider-thumb {
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            width: 16px; /* Más grande para touch */
-            height: 16px;
-            background: var(--bg);
-            border: 2px solid var(--fg);
-            border-radius: 50%;
-            pointer-events: none;
-        }
+  #codeInput {
+    width: min(80vw, 300px);
+    padding: 16px;
+    text-align: center;
+    background: #08090f;
+    border: 1.5px solid var(--pk);
+    color: #fff;
+    font: inherit;
+    font-size: 22px;
+    letter-spacing: 0.42em;
+    font-weight: 800;
+    outline: none;
+    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+    box-shadow: 0 0 20px rgba(255, 0, 85, 0.35);
+    text-transform: uppercase;
+  }
+  #codeInput::placeholder { color: #553344; letter-spacing: 0.2em; font-size: 13px; font-weight: 400; }
+  #joinErr { font-size: 10px; color: var(--pk); min-height: 14px; letter-spacing: 0.12em; }
+  #joinLoading { font-size: 10px; color: var(--cy); min-height: 14px; letter-spacing: 0.2em; }
 
-        /* Botones */
-        button {
-            background: transparent;
-            color: var(--fg);
-            border: 1px solid var(--fg);
-            padding: 10px;
-            cursor: pointer;
-            font-size: 11px;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            transition: all 0.2s;
-            border-radius: 4px;
-        }
+  .mini-link {
+    background: none;
+    border: none;
+    color: #78c8dd;
+    font: inherit;
+    font-size: 9px;
+    letter-spacing: 0.25em;
+    cursor: pointer;
+    margin-top: 6px;
+    text-decoration: underline;
+    opacity: 0.75;
+  }
+  .mini-link:hover { opacity: 1; color: var(--yl); }
 
-        button:hover {
-            background: var(--fg);
-            color: var(--bg);
-        }
+  /* =========================================================
+     SHIBUYA PUNK MOBILE CONTROLLER (ZERO-SCROLL / PORTRAIT & LANDSCAPE)
+     ========================================================= */
+  #controllerUI {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: none;
+    flex-direction: column;
+    background:
+      repeating-linear-gradient(0deg, rgba(255, 0, 85, 0.03) 0px, rgba(255, 0, 85, 0.03) 1px, transparent 1px, transparent 4px),
+      radial-gradient(circle at 85% 15%, rgba(255, 0, 85, 0.14) 0%, transparent 45%),
+      radial-gradient(circle at 15% 85%, rgba(0, 240, 255, 0.12) 0%, transparent 45%),
+      #040407;
+    padding:
+      calc(env(safe-area-inset-top, 0px) + 6px)
+      calc(env(safe-area-inset-right, 0px) + 8px)
+      calc(env(safe-area-inset-bottom, 0px) + 6px)
+      calc(env(safe-area-inset-left, 0px) + 8px);
+    gap: 6px;
+    overflow: hidden;
+    touch-action: none;
+  }
+  body.role-controller #controllerUI { display: flex; }
 
-        button.active {
-            background: var(--accent);
-            color: var(--bg);
-            border-color: var(--accent);
-        }
+  /* HEADER BAR */
+  .sp-head {
+    flex: 0 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--panel);
+    border-left: 4px solid var(--pk);
+    border-right: 4px solid var(--cy);
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    padding: 5px 10px;
+    clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+  }
+  .sp-brand {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.18em;
+    color: #fff;
+  }
+  .sp-dot {
+    width: 8px;
+    height: 8px;
+    background: var(--pk);
+    box-shadow: 0 0 8px var(--pk);
+    transform: rotate(45deg);
+  }
+  .sp-dot.online { background: var(--gn); box-shadow: 0 0 10px var(--gn); }
+  .sp-room-tag {
+    background: var(--pk);
+    color: #000;
+    font-weight: 900;
+    padding: 1px 5px;
+    font-size: 10px;
+    letter-spacing: 0.16em;
+  }
+  .sp-mode-readout {
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.2em;
+    color: var(--yl);
+    text-shadow: 0 0 8px rgba(255, 230, 0, 0.45);
+  }
 
-        .status-indicator {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background: gray;
-            display: inline-block;
-        }
-        .status-indicator.active { background: #00ff00; }
-        
-        #hidden-ascii-canvas { display: none; }
-        
-        .section-title {
-            font-size: 10px;
-            color: var(--accent);
-            text-transform: uppercase;
-            letter-spacing: 2px;
-            margin-top: 10px;
-            border-bottom: 1px dashed var(--ui-border);
-            padding-bottom: 3px;
-        }
+  /* WORKSPACE GRID */
+  .sp-workspace {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+  }
 
-        /* RESPONSIVE DESIGN: Móviles y Tablets */
-        @media (max-width: 768px) {
-            #ui-panel {
-                width: calc(100% - 40px);
-                max-width: 400px;
-                left: 20px !important; /* Forza posicionamiento inicial en móviles */
-                top: 20px;
-                max-height: calc(100vh - 90px); /* Deja espacio para el botón toggle */
-            }
-            .ui-body {
-                gap: 20px; /* Más espacio para evitar toques accidentales */
-            }
-            button {
-                padding: 14px;
-                font-size: 12px;
-            }
-            .custom-slider {
-                height: 12px;
-            }
-            .slider-thumb {
-                width: 22px;
-                height: 22px;
-            }
-        }
-    </style>
+  .sp-col-left {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .sp-col-right {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-height: 0;
+  }
+
+  .sp-tag {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 8px;
+    font-weight: 800;
+    letter-spacing: 0.25em;
+    color: var(--cy);
+    opacity: 0.85;
+    border-bottom: 1px solid rgba(0, 240, 255, 0.2);
+    padding-bottom: 2px;
+  }
+  .sp-tag span:last-child { color: var(--pk); font-size: 7.5px; }
+
+  /* SLIDERS BANK (0% - 100%) WITH FINGER-FRIENDLY KNOBS */
+  .sp-sliders {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    background: rgba(10, 12, 18, 0.88);
+    border: 1px solid rgba(255, 0, 85, 0.32);
+    padding: 7px 9px;
+    clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+  }
+  .sp-slider-row {
+    display: grid;
+    grid-template-columns: 64px 1fr 38px;
+    align-items: center;
+    gap: 8px;
+    height: 30px;
+  }
+  .sp-sl-name {
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    color: #fff;
+    white-space: nowrap;
+  }
+  .sp-sl-name i {
+    font-style: normal;
+    color: var(--pk);
+    margin-right: 2px;
+  }
+  .sp-sl-val {
+    font-size: 10.5px;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    color: var(--yl);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* BIG FINGER-FRIENDLY CYBER-PUNK RANGE SLIDER */
+  .sp-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 30px;
+    background: transparent;
+    cursor: pointer;
+    touch-action: none;
+  }
+  .sp-range:focus { outline: none; }
+  .sp-range::-webkit-slider-runnable-track {
+    width: 100%;
+    height: 10px;
+    background: linear-gradient(90deg, var(--pk) 0%, var(--cy) var(--pct, 50%), rgba(255, 255, 255, 0.15) var(--pct, 50%));
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+  }
+  .sp-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 26px;
+    height: 26px;
+    margin-top: -9px;
+    background: #ffffff;
+    border: 3px solid var(--pk);
+    box-shadow: 0 0 14px var(--cy), inset 0 0 4px rgba(0, 0, 0, 0.35);
+    clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+    transition: transform 0.08s ease, background 0.08s ease;
+  }
+  .sp-range.pink-track::-webkit-slider-thumb {
+    border-color: var(--cy);
+    box-shadow: 0 0 14px var(--pk), inset 0 0 4px rgba(0, 0, 0, 0.35);
+  }
+  .sp-range.dragging::-webkit-slider-thumb {
+    transform: scale(1.15);
+    background: var(--yl);
+  }
+
+  /* TACTICAL MATRIX */
+  .sp-matrix {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-auto-rows: 1fr;
+    gap: 5px;
+    min-height: 0;
+  }
+
+  .punk-btn {
+    position: relative;
+    background: rgba(13, 16, 25, 0.94);
+    border: 1px solid rgba(0, 240, 255, 0.38);
+    color: #cceeff;
+    font: inherit;
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    padding: 4px 3px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.15;
+    clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+    transition: transform 0.05s ease, background 0.1s ease, box-shadow 0.1s ease;
+    touch-action: manipulation;
+    overflow: hidden;
+  }
+  .punk-btn small {
+    display: block;
+    font-size: 7px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    opacity: 0.6;
+    margin-top: 2px;
+  }
+  .punk-btn:active {
+    transform: scale(0.96);
+    background: rgba(0, 240, 255, 0.28);
+    color: #fff;
+  }
+  .punk-btn.on {
+    background: rgba(0, 240, 255, 0.22);
+    border-color: var(--cy);
+    color: #fff;
+    box-shadow: inset 0 0 12px rgba(0, 240, 255, 0.35), 0 0 10px rgba(0, 240, 255, 0.3);
+  }
+  .punk-btn.on::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 8px;
+    height: 8px;
+    background: var(--cy);
+  }
+
+  .punk-btn.pk {
+    border-color: rgba(255, 0, 85, 0.55);
+    color: #ff9ec0;
+  }
+  .punk-btn.pk:active, .punk-btn.pk.on {
+    background: var(--pk);
+    border-color: #fff;
+    color: #fff;
+    box-shadow: 0 0 14px rgba(255, 0, 85, 0.65);
+  }
+
+  .punk-btn.yl {
+    border-color: rgba(255, 230, 0, 0.5);
+    color: #fff280;
+  }
+  .punk-btn.yl:active, .punk-btn.yl.on {
+    background: var(--yl);
+    border-color: #fff;
+    color: #000;
+    box-shadow: 0 0 14px rgba(255, 230, 0, 0.6);
+  }
+  .punk-btn.yl.on small { color: #000; opacity: 0.85; }
+
+  .punk-btn.mic-hero {
+    grid-column: span 2;
+    background: linear-gradient(135deg, rgba(255, 0, 85, 0.24) 0%, rgba(12, 16, 25, 0.95) 100%);
+    border: 1.5px solid var(--pk);
+    color: #fff;
+    font-size: 10.5px;
+    letter-spacing: 0.18em;
+  }
+  .punk-btn.mic-hero.on {
+    background: var(--gn);
+    border-color: #fff;
+    color: #000;
+    box-shadow: 0 0 18px rgba(0, 255, 136, 0.65);
+  }
+  .punk-btn.mic-hero.on small { color: #000; opacity: 0.85; }
+
+  /* =========================================================
+     LANDSCAPE ADAPTATION (SIDE-BY-SIDE DUAL DECK)
+     ========================================================= */
+  @media (orientation: landscape) and (max-height: 540px) {
+    #controllerUI {
+      padding:
+        calc(env(safe-area-inset-top, 0px) + 4px)
+        calc(env(safe-area-inset-right, 0px) + 8px)
+        calc(env(safe-area-inset-bottom, 0px) + 4px)
+        calc(env(safe-area-inset-left, 0px) + 8px);
+      gap: 4px;
+    }
+    .sp-head { padding: 3px 10px; }
+    .sp-workspace {
+      flex-direction: row;
+      gap: 8px;
+    }
+    .sp-col-left {
+      flex: 0 0 55%;
+      min-height: 0;
+    }
+    .sp-col-right {
+      flex: 1 1 45%;
+      min-height: 0;
+    }
+    .sp-sliders {
+      flex: 1 1 auto;
+      justify-content: space-between;
+      padding: 4px 8px;
+      gap: 2px;
+    }
+    .sp-slider-row {
+      height: 24px;
+      grid-template-columns: 58px 1fr 34px;
+      gap: 6px;
+    }
+    .sp-range {
+      height: 24px;
+    }
+    .sp-range::-webkit-slider-thumb {
+      width: 22px;
+      height: 22px;
+      margin-top: -7px;
+    }
+    .sp-matrix {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 4px;
+    }
+    .punk-btn { font-size: 9px; padding: 2px; }
+    .punk-btn small { display: none; }
+    .punk-btn.mic-hero { grid-column: span 2; font-size: 10px; }
+  }
+
+  /* COMPACT PORTRAIT SCREENS */
+  @media (max-height: 660px) and (orientation: portrait) {
+    .sp-sliders { padding: 4px 7px; gap: 3px; }
+    .sp-slider-row { height: 25px; }
+    .sp-range { height: 25px; }
+    .sp-range::-webkit-slider-thumb {
+      width: 22px;
+      height: 22px;
+      margin-top: -7px;
+    }
+    .punk-btn { font-size: 9px; }
+    .punk-btn small { display: none; }
+  }
+
+  /* ERROR BANNER */
+  #errorBanner {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 200;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    background: rgba(10, 5, 20, 0.97);
+    border: 2px solid var(--pk);
+    padding: 24px 30px;
+    text-align: center;
+    box-shadow: 0 0 40px rgba(255, 0, 85, 0.6);
+    max-width: 90vw;
+    gap: 14px;
+    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  }
+  #errorBanner.show { display: flex; }
+  #errorBanner h3 { font-size: 11px; letter-spacing: 0.28em; color: var(--pk); }
+  #errorBanner p { font-size: 9.5px; line-height: 1.8; letter-spacing: 0.1em; color: #dff6ff; max-width: 300px; }
+  #errorBanner button {
+    padding: 10px 22px;
+    background: none;
+    border: 1.5px solid var(--cy);
+    color: var(--cy);
+    font: inherit;
+    font-size: 10px;
+    letter-spacing: 0.25em;
+    cursor: pointer;
+  }
+</style>
 </head>
-<body class="night-mode">
+<body class="role-none">
 
-    <canvas id="glcanvas"></canvas>
-    <canvas id="hidden-ascii-canvas" width="512" height="64"></canvas>
+<canvas id="glcanvas"></canvas>
+<canvas id="hidden-ascii-canvas" width="512" height="64"></canvas>
 
-    <div id="ui-toggle" title="Mostrar/Ocultar Menú (H o Tab)">
-        <svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="3" y1="12" x2="21" y2="12"></line>
-            <line x1="3" y1="6" x2="21" y2="6"></line>
-            <line x1="3" y1="18" x2="21" y2="18"></line>
-        </svg>
+<!-- ============ HOST HUD ============ -->
+<div id="hostTop" class="host-ui">
+  <div id="hostTitle">COLMEN<span>A</span> · NX</div>
+  <div id="hostStatus"></div>
+</div>
+
+<div id="hostHelp" class="host-ui">
+  <div><kbd>H</kbd>/<kbd>TAB</kbd> ocultar HUD</div>
+  <div><kbd>T</kbd> tema · <kbd>M</kbd> mic · <kbd>A</kbd> auto morph</div>
+  <div><kbd>R</kbd> random · <kbd>0</kbd> reset</div>
+</div>
+
+<!-- ============ ROOM BADGE ============ -->
+<div id="roomBadge" class="hidden">
+  <span class="rb-label">SALA</span>
+  <span class="rb-code" id="rb-code">------</span>
+  <span class="rb-status" id="rb-status"></span>
+  <span class="rb-role" id="rb-role"></span>
+</div>
+
+<!-- ============ LANDING ============ -->
+<div id="landing" class="screen">
+  <h1>COLMEN<span>A</span></h1>
+  <div class="subtitle">HEX ASCII ENGINE · NAJARRO X</div>
+  <button class="role-btn" onclick="startAsHost()">
+    HOST
+    <small>MOSTRAR VISUAL · GENERAR SALA</small>
+  </button>
+  <button class="role-btn pink" onclick="showJoinScreen('controller')">
+    CONTROLAR
+    <small>BOTONERA TÁCTIL REMOTA</small>
+  </button>
+  <button class="role-btn pink" onclick="showJoinScreen('viewer')">
+    VISUALIZADOR
+    <small>PANTALLA ESPECTADOR SINCRONIZADA</small>
+  </button>
+  <button class="mini-link" onclick="startSoloMode()">MODO SOLO (SIN SALA)</button>
+</div>
+
+<!-- ============ JOIN SCREEN ============ -->
+<div id="joinScreen" class="screen hidden">
+  <h2 id="joinTitle">CONECTAR A SALA</h2>
+  <input id="codeInput" maxlength="6" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+  <div id="joinErr"></div>
+  <div id="joinLoading"></div>
+  <button class="role-btn" onclick="submitJoin()">CONECTAR</button>
+  <button class="mini-link" onclick="backToLanding()">← VOLVER</button>
+</div>
+
+<!-- ============ SHIBUYA PUNK CONTROLLER UI ============ -->
+<div id="controllerUI">
+  <div class="sp-head">
+    <div class="sp-brand">
+      <span class="sp-dot" id="ctrlDot"></span>
+      <span>NX//COLMENA</span>
+      <span class="sp-room-tag" id="ctrlRoom">------</span>
+    </div>
+    <div class="sp-mode-readout" id="ctrlThemeReadout">NIGHT // ASCII</div>
+  </div>
+
+  <div class="sp-workspace">
+    <!-- DECK 1: 7 SLIDERS (0% - 100%) WITH BIG FINGER KNOBS -->
+    <div class="sp-col-left">
+      <div class="sp-tag"><span>01 // ENGINE & FX MATRIX</span><span>0-100%</span></div>
+      <div class="sp-sliders">
+        <div class="sp-slider-row">
+          <span class="sp-sl-name"><i>//</i>HEX_SCL</span>
+          <input type="range" class="sp-range" id="sl-scale" data-param="scale" min="0" max="100" value="21" />
+          <span class="sp-sl-val" id="val-sl-scale">21%</span>
+        </div>
+        <div class="sp-slider-row">
+          <span class="sp-sl-name"><i>//</i>FLOW_SPD</span>
+          <input type="range" class="sp-range pink-track" id="sl-speed" data-param="speed" min="0" max="100" value="20" />
+          <span class="sp-sl-val" id="val-sl-speed">20%</span>
+        </div>
+        <div class="sp-slider-row">
+          <span class="sp-sl-name"><i>//</i>AUD_SENS</span>
+          <input type="range" class="sp-range" id="sl-audioSensitivity" data-param="audioSensitivity" min="0" max="100" value="33" />
+          <span class="sp-sl-val" id="val-sl-audioSensitivity">33%</span>
+        </div>
+        <div class="sp-slider-row">
+          <span class="sp-sl-name"><i>//</i>ECHO_DSP</span>
+          <input type="range" class="sp-range pink-track" id="sl-echo" data-param="echo" min="0" max="100" value="0" />
+          <span class="sp-sl-val" id="val-sl-echo">0%</span>
+        </div>
+        <div class="sp-slider-row">
+          <span class="sp-sl-name"><i>//</i>KALEIDO</span>
+          <input type="range" class="sp-range" id="sl-kaleido" data-param="kaleido" min="0" max="100" value="0" />
+          <span class="sp-sl-val" id="val-sl-kaleido">0%</span>
+        </div>
+        <div class="sp-slider-row">
+          <span class="sp-sl-name"><i>//</i>GLITCH</span>
+          <input type="range" class="sp-range pink-track" id="sl-glitch" data-param="glitch" min="0" max="100" value="0" />
+          <span class="sp-sl-val" id="val-sl-glitch">0%</span>
+        </div>
+        <div class="sp-slider-row">
+          <span class="sp-sl-name"><i>//</i>ROT_GLB</span>
+          <input type="range" class="sp-range" id="sl-rotation" data-param="rotation" min="0" max="100" value="50" />
+          <span class="sp-sl-val" id="val-sl-rotation">50%</span>
+        </div>
+      </div>
     </div>
 
-    <div id="ui-panel">
-        <div class="ui-header" id="ui-drag-handle">
-            <span>NX / CONTROL</span>
-            <span id="midi-status" class="status-indicator" title="MIDI Activity"></span>
-        </div>
-        <div class="ui-body">
-            
-            <div class="control-group" style="flex-direction: row; gap: 5px;">
-                <button id="btn-theme" style="flex: 1;">Tema</button>
-                <button id="btn-monitor2" style="flex: 1;">Monitor 2</button>
-                <button id="btn-fullscreen" style="flex: 1;">Full</button>
-            </div>
+    <!-- DECK 2: SWITCHES & SYSTEM FUNCTIONS -->
+    <div class="sp-col-right">
+      <div class="sp-tag"><span>02 // SYSTEM & LIVE TRIGGERS</span><span>REMOTE_IO</span></div>
+      <div class="sp-matrix">
+        <button class="punk-btn mic-hero" id="btn-audio" data-act="audio">
+          🎤 AUDIO MIC OFF
+          <small>HOST MICROPHONE INPUT</small>
+        </button>
 
-            <hr style="width: 100%; border: 0.5px solid var(--ui-border);">
+        <button class="punk-btn yl" id="btn-theme" data-act="theme">
+          ◐ TEMA: NIGHT
+          <small>INVERT POLARITY</small>
+        </button>
 
-            <div class="control-group">
-                <button id="btn-audio" class="">Activar Audio Reactividad</button>
-            </div>
+        <button class="punk-btn" id="btn-automix" data-act="automix">
+          ⚡ AUTO MORPH
+          <small>AUTOPILOT LFO</small>
+        </button>
 
-            <div class="section-title">Base Motor Engine</div>
+        <button class="punk-btn" id="btn-midi" data-act="midi-learn">
+          🎹 MIDI LEARN
+          <small>HOST CC MAP</small>
+        </button>
 
-            <div class="control-group">
-                <div class="control-label"><span>Complejidad (Hex)</span><span id="val-scale">5.0</span></div>
-                <div class="custom-slider" id="slider-scale" data-min="1" data-max="20" data-val="5">
-                    <div class="slider-fill"></div><div class="slider-thumb"></div>
-                </div>
-            </div>
+        <button class="punk-btn" id="btn-hud" data-act="hud">
+          👁 HUD ON
+          <small>HOST OVERLAY</small>
+        </button>
 
-            <div class="control-group">
-                <div class="control-label"><span>Velocidad de Flujo</span><span id="val-speed">1.0</span></div>
-                <div class="custom-slider" id="slider-speed" data-min="0" data-max="5" data-val="1.0">
-                    <div class="slider-fill"></div><div class="slider-thumb"></div>
-                </div>
-            </div>
+        <button class="punk-btn pk" data-act="random">
+          🎲 RANDOM
+          <small>CHAOS SEED</small>
+        </button>
 
-            <div class="control-group">
-                <div class="control-label"><span>Sensibilidad Audio</span><span id="val-audio">1.0</span></div>
-                <div class="custom-slider" id="slider-audio" data-min="0" data-max="3" data-val="1.0">
-                    <div class="slider-fill"></div><div class="slider-thumb"></div>
-                </div>
-            </div>
-
-            <div class="section-title">Locuras Visuales FX</div>
-
-            <div class="control-group">
-                <div class="control-label"><span>Rotación Hue</span><span id="val-hue">0.0</span></div>
-                <div class="custom-slider" id="slider-hue" data-min="0" data-max="6.28" data-val="0.0">
-                    <div class="slider-fill"></div><div class="slider-thumb"></div>
-                </div>
-            </div>
-
-            <div class="control-group">
-                <div class="control-label"><span>Simetría (Kaleido)</span><span id="val-kaleido">1.0</span></div>
-                <div class="custom-slider" id="slider-kaleido" data-min="1" data-max="12" data-val="1.0">
-                    <div class="slider-fill"></div><div class="slider-thumb"></div>
-                </div>
-            </div>
-
-            <div class="control-group">
-                <div class="control-label"><span>Intensidad Glitch</span><span id="val-glitch">0.0</span></div>
-                <div class="custom-slider" id="slider-glitch" data-min="0" data-max="2" data-val="0.0">
-                    <div class="slider-fill"></div><div class="slider-thumb"></div>
-                </div>
-            </div>
-
-            <div class="control-group">
-                <div class="control-label"><span>Rotación Global</span><span id="val-rotation">0.0</span></div>
-                <div class="custom-slider" id="slider-rotation" data-min="-3.14" data-max="3.14" data-val="0.0">
-                    <div class="slider-fill"></div><div class="slider-thumb"></div>
-                </div>
-            </div>
-
-            <hr style="width: 100%; border: 0.5px solid var(--ui-border);">
-
-            <div class="control-group">
-                <button id="btn-midi-learn">MIDI Learn: OFF</button>
-            </div>
-
-        </div>
+        <button class="punk-btn pk" style="grid-column: span 3;" data-act="reset">
+          ↺ RESET DEFAULT
+          <small>RESTORE INITIAL PARAMETERS</small>
+        </button>
+      </div>
     </div>
+  </div>
+</div>
+
+<!-- ============ ERROR BANNER ============ -->
+<div id="errorBanner">
+  <h3 id="errTitle">CONEXIÓN PERDIDA</h3>
+  <p id="errText">El host se desconectó o la sala ya no está disponible.</p>
+  <button onclick="dismissErrorAndHome()">ACEPTAR</button>
+</div>
 
 <script>
-/**
- * GENERADOR DE TEXTURA ASCII
- */
-function createASCIITexture() {
-    const canvas = document.getElementById('hidden-ascii-canvas');
-    const ctx = canvas.getContext('2d');
-    const chars = [' ', '.', ':', '-', '=', '+', '*', '#', '%', '@'];
-    
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = '#fff';
-    ctx.font = '48px monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    
-    const step = canvas.width / chars.length;
-    chars.forEach((c, i) => {
-        ctx.fillText(c, (i * step) + (step/2), canvas.height/2);
-    });
-    
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.minFilter = THREE.NearestFilter;
-    tex.magFilter = THREE.NearestFilter;
-    return tex;
+(() => {
+"use strict";
+
+const PEER_PREFIX = 'COLMENA-VJ-';
+
+/* =========================================================
+   RANGOS DE PARÁMETROS (0% - 100% MAPPING)
+   ========================================================= */
+const PARAM_RANGES = {
+  scale:            { min: 1.0,   max: 20.0,  def: 5.0 },
+  speed:            { min: 0.0,   max: 5.0,   def: 1.0 },
+  audioSensitivity: { min: 0.0,   max: 3.0,   def: 1.0 },
+  echo:             { min: 0.0,   max: 1.0,   def: 0.0 },
+  kaleido:          { min: 1.0,   max: 12.0,  def: 1.0 },
+  glitch:           { min: 0.0,   max: 2.0,   def: 0.0 },
+  rotation:         { min: -3.14, max: 3.14,  def: 0.0 }
+};
+
+function pctToVal(param, pct) {
+  const r = PARAM_RANGES[param];
+  const t = Math.max(0, Math.min(100, Number(pct) || 0)) / 100;
+  return r.min + t * (r.max - r.min);
 }
 
-/**
- * ESTADO GLOBAL Y PARÁMETROS
- */
+function valToPct(param, val) {
+  const r = PARAM_RANGES[param];
+  return Math.max(0, Math.min(100, ((val - r.min) / (r.max - r.min)) * 100));
+}
+
+/* =========================================================
+   ESTADO GLOBAL
+   ========================================================= */
 const AppState = {
-    theme: 'night',
-    params: {
-        scale: 5.0,
-        speed: 1.0,
-        audioSensitivity: 1.0,
-        audioData: 0.0,
-        hue: 0.0,
-        kaleido: 1.0,
-        glitch: 0.0,
-        rotation: 0.0
-    },
-    midiLearnMode: false,
-    activeMidiTarget: null
+  theme: 'night',
+  hud: true,
+  automix: false,
+  time: 0,
+  morphPhase: 0,
+  params: {
+    scale: 5.0,
+    speed: 1.0,
+    audioSensitivity: 1.0,
+    audioData: 0.0,
+    echo: 0.0,
+    kaleido: 1.0,
+    glitch: 0.0,
+    rotation: 0.0
+  },
+  audioActive: false,
+  midiLearnMode: false,
+  activeMidiTarget: null
 };
 
-/**
- * 1. VISUAL ENGINE (Three.js & GLSL)
- */
+/* =========================================================
+   TEXTURA ASCII DE ALTO CONTRASTE
+   ========================================================= */
+function createASCIITexture() {
+  const canvas = document.getElementById('hidden-ascii-canvas');
+  const ctx = canvas.getContext('2d');
+  const chars = ['.', ':', '-', '=', '+', '*', 'X', '#', '%', '@'];
+
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#fff';
+  ctx.font = '900 52px monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  const step = canvas.width / chars.length;
+  chars.forEach((c, i) => {
+    ctx.fillText(c, (i * step) + (step / 2), canvas.height / 2 + 2);
+  });
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  return tex;
+}
+
+/* =========================================================
+   1. VISUAL ENGINE (Three.js & GLSL)
+   ========================================================= */
 class VisualEngine {
-    constructor() {
-        this.canvas = document.getElementById('glcanvas');
-        this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true });
-        this.renderer.setPixelRatio(window.devicePixelRatio);
-        this.scene = new THREE.Scene();
-        this.camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
-        this.camera.position.z = 10;
-        
-        this.clock = new THREE.Clock();
-        this.initShader();
-        this.resize();
-        window.addEventListener('resize', () => this.resize());
-    }
+  constructor() {
+    this.canvas = document.getElementById('glcanvas');
+    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+    this.camera.position.z = 10;
 
-    initShader() {
-        this.asciiTex = createASCIITexture();
-        
-        const vertexShader = `
-            varying vec2 vUv;
-            void main() {
-                vUv = uv;
-                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-            }
-        `;
+    this.initShader();
+    this.resize();
+    window.addEventListener('resize', () => this.resize());
+  }
 
-        const fragmentShader = `
-            uniform float u_time;
-            uniform vec2 u_resolution;
-            uniform float u_scale;
-            uniform float u_audio;
-            uniform sampler2D u_ascii;
-            uniform vec3 u_colorBg;
-            uniform vec3 u_colorFg;
-            
-            // Nuevos uniforms FX
-            uniform float u_hue;
-            uniform float u_kaleido;
-            uniform float u_glitch;
-            uniform float u_rotation;
+  initShader() {
+    this.asciiTex = createASCIITexture();
 
-            varying vec2 vUv;
+    const vertexShader = `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `;
 
-            // Función de rotación 2D
-            mat2 rot(float a) {
-                float s = sin(a), c = cos(a);
-                return mat2(c, -s, s, c);
-            }
+    const fragmentShader = `
+      uniform float u_time;
+      uniform vec2 u_resolution;
+      uniform float u_scale;
+      uniform float u_audio;
+      uniform sampler2D u_ascii;
+      uniform vec3 u_colorBg;
+      uniform vec3 u_colorFg;
+      uniform float u_echo;
+      uniform float u_kaleido;
+      uniform float u_glitch;
+      uniform float u_rotation;
 
-            // Rotación Hue (Color)
-            vec3 hueShift(vec3 color, float hue) {
-                const vec3 k = vec3(0.57735, 0.57735, 0.57735);
-                float cosAngle = cos(hue);
-                return vec3(color * cosAngle + cross(k, color) * sin(hue) + k * dot(k, color) * (1.0 - cosAngle));
-            }
+      varying vec2 vUv;
 
-            // Coordenadas hexagonales
-            vec4 getHex(vec2 uv) {
-                vec2 r = vec2(1.0, 1.7320508);
-                vec2 h = r * 0.5;
-                vec2 a = mod(uv, r) - h;
-                vec2 b = mod(uv - h, r) - h;
-                vec2 gv = dot(a,a) < dot(b,b) ? a : b;
-                vec2 id = uv - gv;
-                return vec4(gv.x, gv.y, id.x, id.y);
-            }
+      mat2 rot(float a) {
+        float s = sin(a), c = cos(a);
+        return mat2(c, -s, s, c);
+      }
 
-            float noise(vec2 p) {
-                return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
-            }
+      vec4 getHex(vec2 uv) {
+        vec2 r = vec2(1.0, 1.7320508);
+        vec2 h = r * 0.5;
+        vec2 a = mod(uv, r) - h;
+        vec2 b = mod(uv - h, r) - h;
+        vec2 gv = dot(a,a) < dot(b,b) ? a : b;
+        vec2 id = uv - gv;
+        return vec4(gv.x, gv.y, id.x, id.y);
+      }
 
-            void main() {
-                // Centrar y normalizar UVs
-                vec2 uv = (vUv - 0.5) * u_resolution / min(u_resolution.x, u_resolution.y);
-                
-                // Efecto de Rotación Global
-                uv *= rot(u_rotation);
+      float noise(vec2 p) {
+        return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+      }
 
-                // Efecto Kaleidoscopio / Simetría
-                if (u_kaleido > 1.5) {
-                    float angle = atan(uv.y, uv.x);
-                    float radius = length(uv);
-                    float segments = floor(u_kaleido);
-                    angle = mod(angle, 6.283185307 / segments);
-                    angle = abs(angle - 3.141592653 / segments);
-                    uv = radius * vec2(cos(angle), sin(angle));
-                }
-
-                // Efecto Glitch analógico
-                if (u_glitch > 0.0) {
-                    float glitchNoise = noise(vec2(u_time * 10.0, uv.y * 10.0));
-                    uv.x += (glitchNoise - 0.5) * u_glitch * 0.5 * sin(u_time * 5.0);
-                }
-                
-                // Distorsión biológica / flujo base
-                vec2 flow = vec2(sin(u_time * 0.5 + uv.y * 2.0), cos(u_time * 0.3 + uv.x * 2.0)) * 0.1;
-                uv += flow * u_audio;
-
-                // Grilla Hexagonal
-                uv *= u_scale;
-                vec4 hex = getHex(uv);
-                
-                // Ondulación por ID de hexágono
-                float n = noise(hex.zw);
-                float wave = sin(u_time * 2.0 + n * 6.28 + u_audio * 2.0) * 0.5 + 0.5;
-                
-                // Contorno del hexágono
-                float hexDist = max(abs(hex.x), dot(abs(hex.xy), vec2(0.5, 0.8660254)));
-                float edge = smoothstep(0.45, 0.5, hexDist);
-                
-                // Mapeo ASCII
-                float intensity = wave * (1.0 - edge);
-                float charIndex = floor(intensity * 9.9);
-                vec2 asciiUv = vec2((charIndex + 0.5) / 10.0, 0.5);
-                vec4 asciiColor = texture2D(u_ascii, asciiUv);
-                
-                // Mezcla de colores original
-                vec3 finalColor = mix(u_colorBg, u_colorFg, asciiColor.r * intensity);
-
-                // Aplicar Rotación de Hue
-                if (u_hue > 0.01) {
-                    finalColor = hueShift(finalColor, u_hue);
-                }
-                
-                gl_FragColor = vec4(finalColor, 1.0);
-            }
-        `;
-
-        this.uniforms = {
-            u_time: { value: 0.0 },
-            u_resolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) },
-            u_scale: { value: AppState.params.scale },
-            u_audio: { value: 0.0 },
-            u_ascii: { value: this.asciiTex },
-            u_colorBg: { value: new THREE.Color(AppState.theme === 'night' ? 0x000000 : 0xffffff) },
-            u_colorFg: { value: new THREE.Color(AppState.theme === 'night' ? 0xffffff : 0x000000) },
-            u_hue: { value: AppState.params.hue },
-            u_kaleido: { value: AppState.params.kaleido },
-            u_glitch: { value: AppState.params.glitch },
-            u_rotation: { value: AppState.params.rotation }
-        };
-
-        const geometry = new THREE.PlaneGeometry(30, 30);
-        this.material = new THREE.ShaderMaterial({
-            vertexShader,
-            fragmentShader,
-            uniforms: this.uniforms
-        });
-
-        const plane = new THREE.Mesh(geometry, this.material);
-        this.scene.add(plane);
-    }
-
-    updateTheme() {
-        const isNight = AppState.theme === 'night';
-        this.uniforms.u_colorBg.value.setHex(isNight ? 0x000000 : 0xffffff);
-        this.uniforms.u_colorFg.value.setHex(isNight ? 0xffffff : 0x000000);
-    }
-
-    resize() {
-        this.renderer.setSize(window.innerWidth, window.innerHeight);
-        this.uniforms.u_resolution.value.set(window.innerWidth, window.innerHeight);
-        this.camera.aspect = window.innerWidth / window.innerHeight;
-        this.camera.updateProjectionMatrix();
-    }
-
-    render() {
-        this.uniforms.u_time.value += this.clock.getDelta() * AppState.params.speed;
-        
-        this.uniforms.u_scale.value = AppState.params.scale;
-        this.uniforms.u_hue.value = AppState.params.hue;
-        this.uniforms.u_kaleido.value = AppState.params.kaleido;
-        this.uniforms.u_glitch.value = AppState.params.glitch;
-        this.uniforms.u_rotation.value = AppState.params.rotation;
-        
-        let audioInfluence = AppState.params.audioData * AppState.params.audioSensitivity;
-        this.uniforms.u_audio.value += (audioInfluence - this.uniforms.u_audio.value) * 0.1;
-
-        this.renderer.render(this.scene, this.camera);
-    }
-}
-
-/**
- * 2. AUDIO ANALYZER
- */
-class AudioAnalyzer {
-    constructor() {
-        this.ctx = null;
-        this.analyser = null;
-        this.dataArray = null;
-        this.active = false;
-    }
-
-    async init() {
-        try {
-            this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            const source = this.ctx.createMediaStreamSource(stream);
-            this.analyser = this.ctx.createAnalyser();
-            this.analyser.fftSize = 256;
-            source.connect(this.analyser);
-            this.dataArray = new Uint8Array(this.analyser.frequencyBinCount);
-            this.active = true;
-            document.getElementById('btn-audio').classList.add('active');
-            document.getElementById('btn-audio').innerText = "Audio Activo";
-        } catch (err) {
-            alert("Error al acceder al micrófono. Verifica los permisos.");
-            console.error(err);
+      float sampleHexASCII(vec2 baseUv, float tOffset, float audioVal) {
+        vec2 p = baseUv;
+        if (u_kaleido > 1.5) {
+          float angle = atan(p.y, p.x);
+          float radius = length(p);
+          float segments = floor(u_kaleido);
+          angle = mod(angle, 6.283185307 / segments);
+          angle = abs(angle - 3.141592653 / segments);
+          p = radius * vec2(cos(angle), sin(angle));
         }
-    }
 
-    update() {
-        if (!this.active) return;
-        this.analyser.getByteFrequencyData(this.dataArray);
-        let sum = 0;
-        for(let i = 0; i < 10; i++) { sum += this.dataArray[i]; }
-        let average = sum / 10;
-        AppState.params.audioData = average / 255.0;
-    }
-}
-
-/**
- * 3. MIDI MANAGER
- */
-class MIDIManager {
-    constructor() {
-        this.indicator = document.getElementById('midi-status');
-        this.mappings = {}; 
-        this.init();
-    }
-
-    async init() {
-        if (navigator.requestMIDIAccess) {
-            try {
-                const midiAccess = await navigator.requestMIDIAccess();
-                for (let input of midiAccess.inputs.values()) {
-                    input.onmidimessage = this.onMidiMessage.bind(this);
-                }
-                midiAccess.onstatechange = (e) => console.log("MIDI Status:", e.port.state);
-            } catch (err) {
-                console.log("Web MIDI no soportado o denegado.");
-            }
+        if (u_glitch > 0.0) {
+          float glitchNoise = noise(vec2(tOffset * 10.0, p.y * 10.0));
+          p.x += (glitchNoise - 0.5) * u_glitch * 0.5 * sin(tOffset * 5.0);
         }
-    }
 
-    onMidiMessage(message) {
-        const [command, note, velocity] = message.data;
-        
-        this.indicator.classList.add('active');
-        setTimeout(() => this.indicator.classList.remove('active'), 100);
+        vec2 flow = vec2(sin(tOffset * 0.5 + p.y * 2.0), cos(tOffset * 0.3 + p.x * 2.0)) * 0.12;
+        p += flow * audioVal;
 
-        if (command >= 176 && command <= 191) {
-            const ccId = `${command}-${note}`;
-            
-            if (AppState.midiLearnMode && AppState.activeMidiTarget) {
-                this.mappings[ccId] = AppState.activeMidiTarget;
-                console.log(`Mapeado CC ${ccId} a ${AppState.activeMidiTarget}`);
-                document.getElementById('btn-midi-learn').click(); 
-                return;
-            }
+        p *= u_scale;
+        vec4 hex = getHex(p);
 
-            if (this.mappings[ccId]) {
-                const paramName = this.mappings[ccId];
-                const slider = document.getElementById(`slider-${paramName}`);
-                if(slider) {
-                    const min = parseFloat(slider.dataset.min);
-                    const max = parseFloat(slider.dataset.max);
-                    const val = min + (velocity / 127) * (max - min);
-                    window.ui.updateSlider(slider, val, true);
-                }
-            }
+        float n = noise(hex.zw);
+        float wave = sin(tOffset * 2.0 + n * 6.28 + audioVal * 2.5) * 0.5 + 0.5;
+
+        float hexDist = max(abs(hex.x), dot(abs(hex.xy), vec2(0.5, 0.8660254)));
+        float cellMask = 1.0 - smoothstep(0.46, 0.505, hexDist);
+
+        float boostedWave = clamp(pow(wave, 0.65) * 0.72 + 0.35 + audioVal * 0.3, 0.0, 1.0);
+        float intensity = boostedWave * cellMask;
+
+        float charIndex = floor(clamp(intensity, 0.0, 0.99) * 10.0);
+        vec2 asciiUv = vec2((charIndex + 0.5) / 10.0, 0.5);
+        float glyph = texture2D(u_ascii, asciiUv).r;
+
+        return clamp(glyph * (0.55 + 0.65 * intensity), 0.0, 1.0);
+      }
+
+      void main() {
+        vec2 uv = (vUv - 0.5) * u_resolution / min(u_resolution.x, u_resolution.y);
+        uv *= rot(u_rotation);
+
+        float mask = sampleHexASCII(uv, u_time, u_audio);
+
+        // Echo / Displacement: estelas desplazadas en el espacio y en el tiempo
+        if (u_echo > 0.005) {
+          vec2 dispDir = normalize(vec2(cos(u_time * 0.7), sin(u_time * 0.5)) + vec2(0.001));
+          float echo1 = sampleHexASCII(uv - dispDir * u_echo * 0.14, u_time - 0.18 * u_echo, u_audio * 0.85);
+          float echo2 = sampleHexASCII(uv - rot(1.2) * dispDir * u_echo * 0.28, u_time - 0.36 * u_echo, u_audio * 0.65);
+          float echo3 = sampleHexASCII(uv + rot(-1.1) * dispDir * u_echo * 0.42, u_time - 0.54 * u_echo, u_audio * 0.45);
+
+          float echoTrail = max(echo1 * 0.72, max(echo2 * 0.50, echo3 * 0.30)) * u_echo;
+          mask = clamp(max(mask, echoTrail), 0.0, 1.0);
         }
-    }
-}
 
-/**
- * 4. OUTPUT MANAGER
- */
-class OutputManager {
-    constructor() {
-        this.win = null;
-        this.mainCanvas = document.getElementById('glcanvas');
-    }
+        vec3 finalColor = mix(u_colorBg, u_colorFg, mask);
+        gl_FragColor = vec4(finalColor, 1.0);
+      }
+    `;
 
-    openWindow() {
-        if (this.win && !this.win.closed) {
-            this.win.focus();
-            return;
-        }
-        
-        this.win = window.open('', 'Monitor2', 'width=800,height=600');
-        this.win.document.write(`
-            <html lang="es">
-            <head>
-                <style>
-                    body { margin: 0; background: #000; overflow: hidden; }
-                    canvas { width: 100%; height: 100%; display: block; }
-                </style>
-            </head>
-            <body>
-                <canvas id="out"></canvas>
-            </body>
-            </html>
-        `);
-        
-        const outCanvas = this.win.document.getElementById('out');
-        const outCtx = outCanvas.getContext('2d');
-        
-        const loop = () => {
-            if (this.win.closed) return;
-            outCanvas.width = this.win.innerWidth;
-            outCanvas.height = this.win.innerHeight;
-            outCtx.drawImage(this.mainCanvas, 0, 0, outCanvas.width, outCanvas.height);
-            this.win.requestAnimationFrame(loop);
-        };
-        loop();
-    }
-}
+    this.uniforms = {
+      u_time:       { value: 0.0 },
+      u_resolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) },
+      u_scale:      { value: AppState.params.scale },
+      u_audio:      { value: 0.0 },
+      u_ascii:      { value: this.asciiTex },
+      u_colorBg:    { value: new THREE.Color(0x000000) },
+      u_colorFg:    { value: new THREE.Color(0xffffff) },
+      u_echo:       { value: AppState.params.echo },
+      u_kaleido:    { value: AppState.params.kaleido },
+      u_glitch:     { value: AppState.params.glitch },
+      u_rotation:   { value: AppState.params.rotation }
+    };
 
-/**
- * 5. UI CONTROLS & EVENT LISTENERS
- */
-class UIControls {
-    constructor() {
-        this.panel = document.getElementById('ui-panel');
-        this.header = document.getElementById('ui-drag-handle');
-        this.initDrag();
-        this.initToggles();
-        this.initSliders();
-        
-        // Atajo de teclado (Desktop)
-        window.addEventListener('keydown', (e) => {
-            if (e.key.toLowerCase() === 'h' || e.key === 'Tab') {
-                e.preventDefault();
-                this.togglePanel();
-            }
-            if (e.key.toLowerCase() === 'f') {
-                this.toggleFullscreen();
-            }
-        });
-    }
-
-    togglePanel() {
-        this.panel.style.display = this.panel.style.display === 'none' ? 'flex' : 'none';
-    }
-
-    initDrag() {
-        let isDragging = false, startX, startY, initialLeft, initialTop;
-        
-        // Uso de Pointer Events para soportar tanto Mouse como Touch
-        this.header.addEventListener('pointerdown', (e) => {
-            if (window.innerWidth <= 768) return; // Desactiva arrastre en móvil para evitar bugs de layout
-            isDragging = true;
-            startX = e.clientX;
-            startY = e.clientY;
-            const rect = this.panel.getBoundingClientRect();
-            initialLeft = rect.left;
-            initialTop = rect.top;
-            this.header.setPointerCapture(e.pointerId);
-        });
-
-        this.header.addEventListener('pointermove', (e) => {
-            if (!isDragging) return;
-            const dx = e.clientX - startX;
-            const dy = e.clientY - startY;
-            this.panel.style.left = `${initialLeft + dx}px`;
-            this.panel.style.top = `${initialTop + dy}px`;
-        });
-
-        this.header.addEventListener('pointerup', (e) => { 
-            isDragging = false; 
-            this.header.releasePointerCapture(e.pointerId);
-        });
-    }
-
-    initToggles() {
-        // Botón físico Toggle flotante
-        document.getElementById('ui-toggle').addEventListener('click', () => {
-            this.togglePanel();
-        });
-
-        document.getElementById('btn-theme').addEventListener('click', () => {
-            AppState.theme = AppState.theme === 'night' ? 'day' : 'night';
-            document.body.className = AppState.theme + '-mode';
-            window.engine.updateTheme();
-        });
-
-        document.getElementById('btn-audio').addEventListener('click', () => {
-            if (!window.audio.active) window.audio.init();
-        });
-
-        document.getElementById('btn-monitor2').addEventListener('click', () => {
-            window.output.openWindow();
-        });
-
-        document.getElementById('btn-fullscreen').addEventListener('click', this.toggleFullscreen);
-
-        const btnMidi = document.getElementById('btn-midi-learn');
-        btnMidi.addEventListener('click', () => {
-            AppState.midiLearnMode = !AppState.midiLearnMode;
-            btnMidi.innerText = AppState.midiLearnMode ? "MIDI Learn: ON (Select Param)" : "MIDI Learn: OFF";
-            btnMidi.classList.toggle('active', AppState.midiLearnMode);
-            if (!AppState.midiLearnMode) AppState.activeMidiTarget = null;
-        });
-    }
-
-    initSliders() {
-        const sliders = document.querySelectorAll('.custom-slider');
-        sliders.forEach(slider => {
-            const param = slider.id.split('-')[1];
-            
-            let isDragging = false;
-            
-            const updateFromPointer = (e) => {
-                const rect = slider.getBoundingClientRect();
-                let x = e.clientX - rect.left;
-                let pct = Math.max(0, Math.min(1, x / rect.width));
-                const min = parseFloat(slider.dataset.min);
-                const max = parseFloat(slider.dataset.max);
-                const val = min + pct * (max - min);
-                this.updateSlider(slider, val, false);
-            };
-
-            // Pointer Events unifican Touch y Mouse
-            slider.addEventListener('pointerdown', (e) => {
-                if (AppState.midiLearnMode) {
-                    AppState.activeMidiTarget = param;
-                    document.getElementById('btn-midi-learn').innerText = `MIDI Learn: Waiting for CC... [${param}]`;
-                    return;
-                }
-                isDragging = true;
-                slider.setPointerCapture(e.pointerId);
-                updateFromPointer(e);
-            });
-            slider.addEventListener('pointermove', (e) => { 
-                if (isDragging) updateFromPointer(e); 
-            });
-            slider.addEventListener('pointerup', (e) => { 
-                isDragging = false; 
-                slider.releasePointerCapture(e.pointerId);
-            });
-        });
-    }
-
-    updateSlider(slider, val, updateDataAttr = true) {
-        const min = parseFloat(slider.dataset.min);
-        const max = parseFloat(slider.dataset.max);
-        val = Math.max(min, Math.min(max, val));
-        
-        if(updateDataAttr) slider.dataset.val = val;
-        
-        const pct = ((val - min) / (max - min)) * 100;
-        slider.querySelector('.slider-fill').style.width = `${pct}%`;
-        slider.querySelector('.slider-thumb').style.left = `${pct}%`;
-        
-        const param = slider.id.split('-')[1];
-        document.getElementById(`val-${param}`).innerText = val.toFixed(2);
-        
-        AppState.params[param] = val;
-    }
-
-    toggleFullscreen() {
-        if (!document.fullscreenElement) {
-            document.documentElement.requestFullscreen().catch(err => console.log(err));
-        } else {
-            document.exitFullscreen();
-        }
-    }
-}
-
-/**
- * INICIALIZACIÓN Y BUCLE PRINCIPAL
- */
-window.onload = () => {
-    window.engine = new VisualEngine();
-    window.audio = new AudioAnalyzer();
-    window.midi = new MIDIManager();
-    window.output = new OutputManager();
-    window.ui = new UIControls();
-
-    document.querySelectorAll('.custom-slider').forEach(slider => {
-        window.ui.updateSlider(slider, parseFloat(slider.dataset.val));
+    const geometry = new THREE.PlaneGeometry(30, 30);
+    this.material = new THREE.ShaderMaterial({
+      vertexShader,
+      fragmentShader,
+      uniforms: this.uniforms
     });
 
-    const loop = () => {
-        window.audio.update();
-        window.engine.render();
-        requestAnimationFrame(loop);
-    };
-    loop();
+    const plane = new THREE.Mesh(geometry, this.material);
+    this.scene.add(plane);
+  }
+
+  updateTheme() {
+    const isNight = AppState.theme === 'night';
+    document.body.classList.toggle('day-mode', !isNight);
+    this.uniforms.u_colorBg.value.setHex(isNight ? 0x000000 : 0xffffff);
+    this.uniforms.u_colorFg.value.setHex(isNight ? 0xffffff : 0x000000);
+  }
+
+  resize() {
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.uniforms.u_resolution.value.set(window.innerWidth, window.innerHeight);
+    this.camera.aspect = window.innerWidth / window.innerHeight;
+    this.camera.updateProjectionMatrix();
+  }
+
+  render() {
+    this.uniforms.u_time.value     = AppState.time;
+    this.uniforms.u_scale.value    = AppState.params.scale;
+    this.uniforms.u_echo.value     = AppState.params.echo;
+    this.uniforms.u_kaleido.value  = AppState.params.kaleido;
+    this.uniforms.u_glitch.value   = AppState.params.glitch;
+    this.uniforms.u_rotation.value = AppState.params.rotation;
+
+    const audioInfluence = AppState.params.audioData * AppState.params.audioSensitivity;
+    this.uniforms.u_audio.value += (audioInfluence - this.uniforms.u_audio.value) * 0.12;
+
+    this.renderer.render(this.scene, this.camera);
+  }
+}
+
+/* =========================================================
+   2. AUDIO ANALYZER
+   ========================================================= */
+class AudioAnalyzer {
+  constructor() {
+    this.ctx = null;
+    this.analyser = null;
+    this.dataArray = null;
+    this.stream = null;
+    this.active = false;
+  }
+
+  async toggle() {
+    if (this.active) {
+      if (this.stream) this.stream.getTracks().forEach(t => t.stop());
+      this.stream = null;
+      this.active = false;
+      AppState.audioActive = false;
+      AppState.params.audioData = 0;
+      return;
+    }
+    try {
+      if (!this.ctx) {
+        this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      await this.ctx.resume();
+      this.stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+      });
+      const source = this.ctx.createMediaStreamSource(this.stream);
+      this.analyser = this.ctx.createAnalyser();
+      this.analyser.fftSize = 256;
+      source.connect(this.analyser);
+      this.dataArray = new Uint8Array(this.analyser.frequencyBinCount);
+      this.active = true;
+      AppState.audioActive = true;
+    } catch (err) {
+      this.active = false;
+      AppState.audioActive = false;
+      console.warn('Micrófono no disponible en el Host:', err);
+    }
+  }
+
+  update() {
+    if (!this.active || !this.analyser) return;
+    this.analyser.getByteFrequencyData(this.dataArray);
+    let sum = 0;
+    for (let i = 0; i < 12; i++) sum += this.dataArray[i];
+    AppState.params.audioData = (sum / 12) / 255.0;
+  }
+}
+
+/* =========================================================
+   3. MIDI MANAGER (HOST)
+   ========================================================= */
+class MIDIManager {
+  constructor() {
+    this.mappings = {};
+    this.init();
+  }
+
+  async init() {
+    if (!navigator.requestMIDIAccess) return;
+    try {
+      const midiAccess = await navigator.requestMIDIAccess();
+      for (const input of midiAccess.inputs.values()) {
+        input.onmidimessage = this.onMidiMessage.bind(this);
+      }
+      midiAccess.onstatechange = () => {
+        for (const input of midiAccess.inputs.values()) {
+          input.onmidimessage = this.onMidiMessage.bind(this);
+        }
+      };
+    } catch (err) {
+      console.log('Web MIDI no soportado o denegado.');
+    }
+  }
+
+  onMidiMessage(message) {
+    const [command, note, velocity] = message.data;
+    if (command >= 176 && command <= 191) {
+      const ccId = `${command}-${note}`;
+
+      if (AppState.midiLearnMode && AppState.activeMidiTarget) {
+        this.mappings[ccId] = AppState.activeMidiTarget;
+        AppState.midiLearnMode = false;
+        AppState.activeMidiTarget = null;
+        if (MP.role === 'host') MP.broadcast(buildStatePacket());
+        return;
+      }
+
+      if (this.mappings[ccId]) {
+        const paramName = this.mappings[ccId];
+        const r = PARAM_RANGES[paramName];
+        if (r) {
+          AppState.params[paramName] = r.min + (velocity / 127) * (r.max - r.min);
+          if (MP.role === 'host') MP.broadcast(buildStatePacket());
+        }
+      }
+    }
+  }
+}
+
+/* =========================================================
+   4. MULTIPLAYER / REMOTE (PEERJS)
+   ========================================================= */
+const MP = {
+  peer: null,
+  role: null,
+  roomCode: null,
+  hostConn: null,
+  connections: [],
+  connected: false,
+
+  generateCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code = '';
+    for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+    return code;
+  },
+
+  host() {
+    return new Promise((resolve, reject) => {
+      if (typeof Peer === 'undefined') { reject(new Error('PeerJS no disponible')); return; }
+      this.role = 'host';
+      this.roomCode = this.generateCode();
+      this.peer = new Peer(PEER_PREFIX + this.roomCode, { debug: 1 });
+      const timeout = setTimeout(() => reject(new Error('Timeout al crear sala')), 15000);
+
+      this.peer.on('open', () => { clearTimeout(timeout); resolve(this.roomCode); });
+      this.peer.on('error', (err) => { clearTimeout(timeout); reject(err); });
+
+      this.peer.on('connection', (conn) => {
+        let entry = null;
+        conn.on('data', (data) => {
+          if (!entry) {
+            if (!data || data.type !== 'HELLO') { try { conn.close(); } catch(e){} return; }
+            entry = { conn, role: data.role };
+            this.connections.push(entry);
+            conn.on('close', () => {
+              this.connections = this.connections.filter(c => c.conn !== conn);
+              updateRoomBadgeStatus();
+            });
+            try { conn.send(buildStatePacket()); } catch(e){}
+            updateRoomBadgeStatus();
+            return;
+          }
+          handleRemoteData(data);
+        });
+      });
+    });
+  },
+
+  join(code, role) {
+    return new Promise((resolve, reject) => {
+      if (typeof Peer === 'undefined') { reject(new Error('PeerJS no disponible')); return; }
+      this.role = role;
+      this.roomCode = code;
+      this.peer = new Peer({ debug: 1 });
+      const timeout = setTimeout(() => reject(new Error('Timeout de conexión')), 15000);
+
+      this.peer.on('open', () => {
+        this.hostConn = this.peer.connect(PEER_PREFIX + code.toUpperCase(), { reliable: true });
+        this.hostConn.on('open', () => {
+          clearTimeout(timeout);
+          this.connected = true;
+          this.hostConn.send({ type: 'HELLO', role });
+          this.hostConn.on('data', (data) => handleHostData(data));
+          this.hostConn.on('close', () => handleDisconnect());
+          resolve();
+        });
+        this.hostConn.on('error', (err) => { clearTimeout(timeout); reject(err); });
+      });
+      this.peer.on('error', (err) => { clearTimeout(timeout); reject(err); });
+    });
+  },
+
+  broadcast(data) {
+    this.connections.forEach(e => {
+      if (e.conn.open) { try { e.conn.send(data); } catch(err){} }
+    });
+  },
+
+  send(data) {
+    if (this.hostConn && this.hostConn.open) {
+      try { this.hostConn.send(data); } catch(err){}
+    }
+  },
+
+  cleanup() {
+    this.connections.forEach(e => { try { e.conn.close(); } catch(err){} });
+    this.connections = [];
+    if (this.hostConn) { try { this.hostConn.close(); } catch(err){} this.hostConn = null; }
+    if (this.peer) { try { this.peer.destroy(); } catch(err){} this.peer = null; }
+    this.role = null;
+    this.roomCode = null;
+    this.connected = false;
+  }
 };
+
+let hostTime = 0, hostLastRecv = 0;
+
+function buildStatePacket() {
+  return {
+    type: 'STATE',
+    time: AppState.time,
+    theme: AppState.theme,
+    hud: AppState.hud,
+    automix: AppState.automix,
+    audioActive: AppState.audioActive,
+    midiLearnMode: AppState.midiLearnMode,
+    activeMidiTarget: AppState.activeMidiTarget,
+    params: { ...AppState.params }
+  };
+}
+
+function applyStatePacket(state) {
+  if (state.theme !== AppState.theme) {
+    AppState.theme = state.theme;
+    if (window.engine) window.engine.updateTheme();
+  }
+  AppState.hud = state.hud;
+  AppState.automix = Boolean(state.automix);
+  AppState.audioActive = state.audioActive;
+  AppState.midiLearnMode = state.midiLearnMode;
+  AppState.activeMidiTarget = state.activeMidiTarget;
+  Object.assign(AppState.params, state.params);
+
+  hostTime = state.time;
+  hostLastRecv = performance.now();
+}
+
+function handleRemoteData(data) {
+  if (!data || data.type !== 'CMD') return;
+  handleAction(data.act, data.val, data.param);
+  MP.broadcast(buildStatePacket());
+}
+
+function handleHostData(data) {
+  if (!data || data.type !== 'STATE') return;
+  applyStatePacket(data);
+  if (MP.role === 'controller') {
+    updateControllerLabels();
+  }
+}
+
+function handleDisconnect() {
+  MP.connected = false;
+  showErrorBanner('CONEXIÓN PERDIDA', 'El host se desconectó o la sala ya no está disponible.');
+  updateRoomBadgeStatus();
+}
+
+/* =========================================================
+   AUTO MORPH (PILOTO AUTOMÁTICO EN HOST)
+   ========================================================= */
+function updateAutoMorph(dt) {
+  if (!AppState.automix) return;
+  AppState.morphPhase += dt * 0.55;
+  const p = AppState.morphPhase;
+
+  AppState.params.scale = 7.5 + Math.sin(p * 0.7) * 4.5;
+  AppState.params.echo = 0.25 + (Math.sin(p * 1.1 + 1.0) * 0.5 + 0.5) * 0.65;
+  AppState.params.kaleido = 1.0 + Math.floor((Math.sin(p * 0.35) * 0.5 + 0.5) * 7.0);
+  AppState.params.glitch = Math.max(0, Math.sin(p * 1.9) * Math.cos(p * 0.8)) * 0.65;
+  AppState.params.rotation = Math.sin(p * 0.45) * 1.35;
+}
+
+/* =========================================================
+   ACTION DISPATCHER
+   ========================================================= */
+function handleAction(act, val, param) {
+  switch (act) {
+    case 'set-param-pct': {
+      if (PARAM_RANGES[param]) {
+        AppState.params[param] = pctToVal(param, val);
+        if (AppState.midiLearnMode) {
+          AppState.activeMidiTarget = param;
+        }
+      }
+      break;
+    }
+    case 'automix': {
+      AppState.automix = !AppState.automix;
+      break;
+    }
+    case 'theme': {
+      AppState.theme = AppState.theme === 'night' ? 'day' : 'night';
+      if (window.engine) window.engine.updateTheme();
+      break;
+    }
+    case 'audio': {
+      if (window.audio) {
+        window.audio.toggle().then(() => {
+          if (MP.role === 'host') MP.broadcast(buildStatePacket());
+        });
+      }
+      break;
+    }
+    case 'midi-learn': {
+      AppState.midiLearnMode = !AppState.midiLearnMode;
+      if (!AppState.midiLearnMode) AppState.activeMidiTarget = null;
+      break;
+    }
+    case 'hud': {
+      AppState.hud = !AppState.hud;
+      document.body.classList.toggle('hud-hidden', !AppState.hud);
+      document.querySelectorAll('.host-ui').forEach(el => {
+        el.classList.toggle('hidden', !AppState.hud);
+      });
+      if (MP.role === 'host') {
+        document.getElementById('roomBadge').classList.toggle('hidden', !AppState.hud);
+      }
+      break;
+    }
+    case 'random': {
+      Object.keys(PARAM_RANGES).forEach(k => {
+        const r = PARAM_RANGES[k];
+        AppState.params[k] = r.min + Math.random() * (r.max - r.min);
+      });
+      break;
+    }
+    case 'reset': {
+      AppState.automix = false;
+      Object.keys(PARAM_RANGES).forEach(k => {
+        AppState.params[k] = PARAM_RANGES[k].def;
+      });
+      AppState.theme = 'night';
+      if (window.engine) window.engine.updateTheme();
+      break;
+    }
+  }
+}
+
+/* =========================================================
+   CONTROLLER UI (TOUCH + SLIDERS 0 - 100%)
+   ========================================================= */
+let controllerInitialized = false;
+const activeSliders = new Set();
+
+function paintSliderVisual(inputEl, pct) {
+  const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+  inputEl.value = clamped;
+  inputEl.style.setProperty('--pct', clamped + '%');
+  const valLabel = document.getElementById('val-' + inputEl.id);
+  if (valLabel) valLabel.textContent = clamped + '%';
+}
+
+function setupControllerUI() {
+  if (controllerInitialized) return;
+  controllerInitialized = true;
+
+  document.querySelectorAll('.punk-btn').forEach(btn => {
+    const act = btn.dataset.act;
+    if (!act) return;
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      MP.send({ type: 'CMD', act });
+    });
+  });
+
+  document.querySelectorAll('.sp-range').forEach(sl => {
+    const param = sl.dataset.param;
+    let lastSend = 0;
+
+    const sendVal = (force) => {
+      const pct = parseInt(sl.value, 10);
+      paintSliderVisual(sl, pct);
+      const now = performance.now();
+      if (force || now - lastSend > 32) {
+        lastSend = now;
+        MP.send({ type: 'CMD', act: 'set-param-pct', param, val: pct });
+      }
+    };
+
+    sl.addEventListener('pointerdown', () => {
+      activeSliders.add(sl.id);
+      sl.classList.add('dragging');
+    });
+    sl.addEventListener('input', () => sendVal(false));
+    const release = () => {
+      sl.classList.remove('dragging');
+      if (activeSliders.has(sl.id)) {
+        activeSliders.delete(sl.id);
+        sendVal(true);
+      }
+    };
+    sl.addEventListener('pointerup', release);
+    sl.addEventListener('pointercancel', release);
+    sl.addEventListener('change', release);
+  });
+}
+
+function setBtnLabel(id, mainText, subText) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.innerHTML = mainText + (subText ? '<small>' + subText + '</small>' : '');
+}
+
+function updateControllerLabels() {
+  Object.keys(PARAM_RANGES).forEach(param => {
+    const sl = document.getElementById('sl-' + param);
+    if (sl && !activeSliders.has(sl.id)) {
+      paintSliderVisual(sl, valToPct(param, AppState.params[param]));
+    }
+  });
+
+  const headReadout = document.getElementById('ctrlThemeReadout');
+  if (headReadout) {
+    headReadout.textContent = (AppState.theme === 'night' ? 'NIGHT' : 'DAY') + ' // ASCII';
+  }
+
+  const micBtn = document.getElementById('btn-audio');
+  if (micBtn) {
+    setBtnLabel(
+      'btn-audio',
+      AppState.audioActive ? '🎤 AUDIO MIC ON' : '🎤 AUDIO MIC OFF',
+      'HOST MICROPHONE INPUT'
+    );
+    micBtn.classList.toggle('on', AppState.audioActive);
+  }
+
+  const autoBtn = document.getElementById('btn-automix');
+  if (autoBtn) {
+    setBtnLabel(
+      'btn-automix',
+      AppState.automix ? '⚡ AUTO MORPH ON' : '⚡ AUTO MORPH',
+      'AUTOPILOT LFO'
+    );
+    autoBtn.classList.toggle('on', AppState.automix);
+  }
+
+  const themeBtn = document.getElementById('btn-theme');
+  if (themeBtn) {
+    setBtnLabel(
+      'btn-theme',
+      AppState.theme === 'night' ? '◐ TEMA: NIGHT' : '☀ TEMA: DAY',
+      'INVERT POLARITY'
+    );
+    themeBtn.classList.toggle('on', AppState.theme === 'day');
+  }
+
+  const midiBtn = document.getElementById('btn-midi');
+  if (midiBtn) {
+    const sub = AppState.midiLearnMode
+      ? (AppState.activeMidiTarget ? 'WAIT CC [' + AppState.activeMidiTarget.toUpperCase() + ']' : 'TOUCH SLIDER')
+      : 'HOST CC MAP';
+    setBtnLabel('btn-midi', AppState.midiLearnMode ? '🎹 LEARN: ON' : '🎹 MIDI LEARN', sub);
+    midiBtn.classList.toggle('on', AppState.midiLearnMode);
+  }
+
+  const hudBtn = document.getElementById('btn-hud');
+  if (hudBtn) {
+    setBtnLabel('btn-hud', AppState.hud ? '👁 HUD ON' : '👁 HUD OFF', 'HOST OVERLAY');
+    hudBtn.classList.toggle('on', AppState.hud);
+  }
+}
+
+/* =========================================================
+   HOST HUD UPDATER & KEYBOARD
+   ========================================================= */
+function updateHostHUD() {
+  const el = document.getElementById('hostStatus');
+  if (!el) return;
+  const p = AppState.params;
+  el.innerHTML =
+    `HEX <b>${p.scale.toFixed(1)}</b> · SPD <b>${p.speed.toFixed(1)}</b> · AUD <b>${p.audioSensitivity.toFixed(1)}</b><br>` +
+    `ECH <b>${p.echo.toFixed(2)}</b> · KAL <b>${Math.floor(p.kaleido)}</b> · GLT <b>${p.glitch.toFixed(2)}</b><br>` +
+    `MORPH <b>${AppState.automix ? 'ON' : 'OFF'}</b> · MIC <b>${AppState.audioActive ? 'ON' : 'OFF'}</b> · TEMA <b>${AppState.theme.toUpperCase()}</b>`;
+}
+
+window.addEventListener('keydown', (e) => {
+  if (MP.role === 'controller' || MP.role === 'viewer' || MP.role === 'none') return;
+  const k = e.key.toLowerCase();
+  if (k === 'h' || e.key === 'Tab') {
+    e.preventDefault();
+    handleAction('hud');
+  } else if (k === 't') {
+    handleAction('theme');
+  } else if (k === 'm') {
+    handleAction('audio');
+  } else if (k === 'a') {
+    handleAction('automix');
+  } else if (k === 'r') {
+    handleAction('random');
+  } else if (k === '0') {
+    handleAction('reset');
+  }
+});
+
+/* =========================================================
+   ROLE SELECTION & NAVIGATION
+   ========================================================= */
+function setRole(role) {
+  document.body.classList.remove('role-none', 'role-host', 'role-viewer', 'role-controller');
+  document.body.classList.add('role-' + role);
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(el => el.classList.add('hidden'));
+  if (id) document.getElementById(id).classList.remove('hidden');
+}
+
+function backToLanding() {
+  MP.cleanup();
+  setRole('none');
+  showScreen('landing');
+  document.getElementById('roomBadge').classList.add('hidden');
+}
+
+function dismissErrorAndHome() {
+  document.getElementById('errorBanner').classList.remove('show');
+  backToLanding();
+}
+
+function showErrorBanner(title, text) {
+  document.getElementById('errTitle').textContent = title;
+  document.getElementById('errText').textContent = text;
+  document.getElementById('errorBanner').classList.add('show');
+}
+
+function showRoomBadge(code, roleLabel) {
+  const rb = document.getElementById('roomBadge');
+  document.getElementById('rb-code').textContent = code || '------';
+  document.getElementById('rb-role').textContent = roleLabel || '';
+  if (MP.role === 'host') {
+    rb.classList.toggle('hidden', !AppState.hud);
+  } else if (MP.role === 'controller') {
+    rb.classList.add('hidden');
+  } else {
+    rb.classList.remove('hidden');
+  }
+  updateRoomBadgeStatus();
+}
+
+function updateRoomBadgeStatus() {
+  const dot = document.getElementById('rb-status');
+  let online = false;
+  if (MP.role === 'host') online = MP.connections.length > 0;
+  else if (MP.role === 'controller' || MP.role === 'viewer') online = MP.connected;
+
+  if (dot) dot.classList.toggle('online', online);
+  const ctrlDot = document.getElementById('ctrlDot');
+  if (ctrlDot && MP.role === 'controller') ctrlDot.classList.toggle('online', online);
+}
+
+let pendingRole = null;
+
+function showJoinScreen(role) {
+  pendingRole = role;
+  setRole('none');
+  showScreen('joinScreen');
+  const title = document.getElementById('joinTitle');
+  title.textContent = (role === 'controller') ? 'CONECTAR · CONTROLAR' : 'CONECTAR · VISUALIZADOR';
+  document.getElementById('codeInput').value = '';
+  document.getElementById('joinErr').textContent = '';
+  document.getElementById('joinLoading').textContent = '';
+}
+
+function submitJoin() {
+  const code = document.getElementById('codeInput').value.trim().toUpperCase();
+  const errEl = document.getElementById('joinErr');
+  const loadEl = document.getElementById('joinLoading');
+  errEl.textContent = '';
+  loadEl.textContent = '';
+
+  if (code.length !== 6) { errEl.textContent = 'El código debe tener 6 caracteres.'; return; }
+  if (!pendingRole) { errEl.textContent = 'Rol no definido.'; return; }
+
+  loadEl.textContent = 'Conectando...';
+
+  MP.join(code, pendingRole).then(() => {
+    if (pendingRole === 'controller') {
+      setRole('controller');
+      showScreen(null);
+      showRoomBadge(code, 'CONTROL');
+      document.getElementById('ctrlRoom').textContent = code;
+      updateControllerLabels();
+      setupControllerUI();
+    } else {
+      setRole('viewer');
+      showScreen(null);
+      showRoomBadge(code, 'VIEW');
+      if (window.engine) window.engine.resize();
+    }
+    updateRoomBadgeStatus();
+  }).catch((err) => {
+    loadEl.textContent = '';
+    errEl.textContent = 'Error: ' + (err.message || 'No se pudo conectar. Verifica el código.');
+  });
+}
+
+async function startAsHost() {
+  setRole('host');
+  showScreen(null);
+  document.getElementById('roomBadge').classList.remove('hidden');
+  document.getElementById('rb-code').textContent = '···';
+  document.getElementById('rb-role').textContent = 'HOST';
+  if (window.engine) window.engine.resize();
+
+  try {
+    const code = await MP.host();
+    showRoomBadge(code, 'HOST');
+    updateRoomBadgeStatus();
+  } catch (err) {
+    showRoomBadge('LOCAL', 'HOST');
+    console.warn('PeerJS host failed:', err);
+  }
+}
+
+function startSoloMode() {
+  MP.cleanup();
+  setRole('host');
+  showScreen(null);
+  document.getElementById('roomBadge').classList.add('hidden');
+  if (window.engine) window.engine.resize();
+}
+
+window.startAsHost         = startAsHost;
+window.showJoinScreen      = showJoinScreen;
+window.startSoloMode       = startSoloMode;
+window.submitJoin          = submitJoin;
+window.backToLanding       = backToLanding;
+window.dismissErrorAndHome = dismissErrorAndHome;
+
+/* =========================================================
+   MAIN LOOP
+   ========================================================= */
+let lastTime = performance.now();
+let frameCount = 0;
+
+function mainLoop(now) {
+  requestAnimationFrame(mainLoop);
+
+  let dt = (now - lastTime) / 1000;
+  lastTime = now;
+  if (dt > 0.06) dt = 0.06;
+  if (dt < 0) dt = 0;
+
+  if (MP.role === 'controller') {
+    return;
+  }
+
+  if (MP.role === 'viewer') {
+    AppState.time += dt * AppState.params.speed;
+    if (hostLastRecv > 0) {
+      const estimated = hostTime + ((performance.now() - hostLastRecv) / 1000) * AppState.params.speed;
+      const drift = estimated - AppState.time;
+      if (Math.abs(drift) > 0.35) AppState.time = estimated;
+      else AppState.time += drift * 0.06;
+    }
+  } else {
+    AppState.time += dt * AppState.params.speed;
+    updateAutoMorph(dt);
+    if (window.audio) window.audio.update();
+
+    frameCount++;
+    if (MP.role === 'host' && frameCount % 2 === 0 && MP.connections.length > 0) {
+      MP.broadcast(buildStatePacket());
+    }
+    if (frameCount % 6 === 0 && (MP.role === 'host' || MP.role === null)) {
+      updateHostHUD();
+    }
+  }
+
+  if (window.engine) window.engine.render();
+}
+
+window.addEventListener('load', () => {
+  window.engine = new VisualEngine();
+  window.audio  = new AudioAnalyzer();
+  window.midi   = new MIDIManager();
+  updateHostHUD();
+  setRole('none');
+  requestAnimationFrame(mainLoop);
+});
+
+})();
 </script>
 </body>
 </html>

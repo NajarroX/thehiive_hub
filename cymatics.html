@@ -2,12 +2,22 @@
 <html lang="es">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no" />
 <title>CYMATICS · VJ GENERATOR · REMOTE</title>
 <script src="https://unpkg.com/peerjs@1.5.0/dist/peerjs.min.js"></script>
 <style>
+  :root {
+    --pk: #ff0055;
+    --cy: #00f0ff;
+    --yl: #ffe600;
+    --gn: #00ff88;
+    --bg: #050508;
+    --panel: #0c0d14;
+    --border: rgba(0, 240, 255, 0.35);
+  }
+
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{width:100%;height:100%;overflow:hidden;background:#000;}
+  html,body{width:100%;height:100%;height:100dvh;overflow:hidden;background:#000;}
   body{
     font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
     color:#dff6ff; -webkit-font-smoothing:antialiased;
@@ -31,7 +41,7 @@
   }
 
   body.role-viewer .ui:not(#roomBadge),
-  body.role-controller .ui:not(#roomBadge) { display:none; }
+  body.role-controller .ui { display:none !important; }
 
   #top{top:22px; left:24px; display:flex; flex-direction:column; gap:6px;}
   #title{font-size:13px; letter-spacing:.42em; font-weight:600; color:#7fe9ff; opacity:.95;}
@@ -163,90 +173,327 @@
   }
   .mini-link:hover{ opacity:1; color:#7fe9ff; }
 
+  /* =========================================================
+     SHIBUYA PUNK MOBILE CONTROLLER (ZERO-SCROLL / PORTRAIT & LANDSCAPE)
+     ========================================================= */
   #controllerUI{
     position:fixed; inset:0; z-index:40;
     display:none; flex-direction:column;
-    background:linear-gradient(180deg,#04070c 0%,#000 100%);
-    padding:calc(env(safe-area-inset-top,0px) + 10px) 10px calc(env(safe-area-inset-bottom,0px) + 14px);
-    gap:8px; overflow-y:auto;
-    font-size:10px; letter-spacing:.1em;
-    touch-action: pan-y;
-    -webkit-overflow-scrolling: touch;
+    background:
+      repeating-linear-gradient(0deg, rgba(255,0,85,0.03) 0px, rgba(255,0,85,0.03) 1px, transparent 1px, transparent 4px),
+      radial-gradient(circle at 85% 15%, rgba(255,0,85,0.14) 0%, transparent 45%),
+      radial-gradient(circle at 15% 85%, rgba(0,240,255,0.12) 0%, transparent 45%),
+      #040407;
+    padding:
+      calc(env(safe-area-inset-top,0px) + 6px)
+      calc(env(safe-area-inset-right,0px) + 8px)
+      calc(env(safe-area-inset-bottom,0px) + 6px)
+      calc(env(safe-area-inset-left,0px) + 8px);
+    gap:6px;
+    overflow:hidden;
+    touch-action:none;
   }
   body.role-controller #controllerUI{ display:flex; }
 
-  .ctrl-head{
-    position: sticky; top: 0; z-index: 1;
+  /* HEADER BAR */
+  .sp-head{
+    flex:0 0 auto;
     display:flex; justify-content:space-between; align-items:center;
-    padding:8px 12px; border:1px solid rgba(255,77,157,.4);
-    background:rgba(10,15,25,.95); border-radius:6px;
-    font-size:9px; letter-spacing:.28em; color:#ffb9d8;
-    backdrop-filter: blur(4px);
+    background:var(--panel);
+    border-left:4px solid var(--pk);
+    border-right:4px solid var(--cy);
+    border-top:1px solid rgba(255,255,255,0.12);
+    border-bottom:1px solid rgba(255,255,255,0.12);
+    padding:5px 10px;
+    clip-path:polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
   }
-  .ctrl-head .dot{ display:inline-block; width:7px; height:7px; border-radius:50%;
-                   background:#ff3b6b; box-shadow:0 0 6px #ff3b6b; margin-right:6px; vertical-align:middle;}
-  .ctrl-head .dot.online{ background:#00ffa3; box-shadow:0 0 6px #00ffa3; }
-  .ctrl-head b{ color:#fff; letter-spacing:.35em; font-size:11px; }
-
-  .ctrl-section{ display:flex; flex-direction:column; gap:6px; }
-  .ctrl-section-title{
-    font-size:9px; letter-spacing:.35em; color:#4fb6d6; opacity:.7;
-    padding:2px 2px 0;
+  .sp-brand{
+    display:flex; align-items:center; gap:7px;
+    font-size:10px; font-weight:800; letter-spacing:.2em; color:#fff;
+  }
+  .sp-dot{
+    width:8px; height:8px; background:var(--pk);
+    box-shadow:0 0 8px var(--pk);
+    transform:rotate(45deg);
+  }
+  .sp-dot.online{ background:var(--gn); box-shadow:0 0 10px var(--gn); }
+  .sp-room-tag{
+    background:var(--pk); color:#000; font-weight:900;
+    padding:1px 5px; font-size:10px; letter-spacing:.18em;
+  }
+  .sp-mode-readout{
+    font-size:10px; font-weight:800; letter-spacing:.22em;
+    color:var(--yl); text-shadow:0 0 8px rgba(255,230,0,0.5);
   }
 
-  .mode-row{ display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
+  /* WORKSPACE GRID (ADAPTS PORTRAIT / LANDSCAPE) */
+  .sp-workspace{
+    flex:1 1 auto;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    min-height:0;
+  }
+
+  .sp-col-left, .sp-col-right{
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    min-height:0;
+  }
+  .sp-col-left{ flex:0 0 auto; }
+  .sp-col-right{ flex:1 1 auto; }
+
+  /* SECTION TAGS */
+  .sp-tag{
+    display:flex; justify-content:space-between; align-items:center;
+    font-size:8px; font-weight:800; letter-spacing:.26em;
+    color:var(--cy); opacity:.85;
+    border-bottom:1px solid rgba(0,240,255,0.2);
+    padding-bottom:2px;
+  }
+  .sp-tag span:last-child{ color:var(--pk); font-size:7.5px; }
+
+  /* 5 MODE SELECTORS */
+  .sp-modes{
+    display:grid;
+    grid-template-columns:repeat(5, 1fr);
+    gap:4px;
+  }
   .mode-btn{
-    padding:12px 2px; background:rgba(0,30,40,.6);
-    border:1.5px solid rgba(0,229,255,.35);
-    color:#7fe9ff; font:inherit; font-size:9px; letter-spacing:.1em;
-    border-radius:6px; cursor:pointer; text-align:center;
-    transition:all .12s ease;
-    line-height:1.4;
-    touch-action: manipulation;
-    min-height: 48px;
-  }
-  .mode-btn .num{ display:block; font-size:13px; font-weight:700; color:#fff; margin-bottom:2px; }
-  .mode-btn.active{
-    background:rgba(0,229,255,.22); border-color:#00e5ff; color:#fff;
-    box-shadow:0 0 14px rgba(0,229,255,.6), inset 0 0 10px rgba(0,229,255,.25);
-  }
-
-  .pm-row{ display:grid; grid-template-columns:auto 1fr auto 1fr; gap:8px; align-items:center; }
-  .pm-label{ font-size:11px; letter-spacing:.3em; color:#9ad8e8; opacity:.85; padding:0 4px; }
-  .pm-val{
-    text-align:center; padding:10px 6px; font-size:14px; font-weight:700; color:#fff;
-    background:rgba(0,0,0,.5); border:1px solid rgba(120,200,221,.25); border-radius:5px;
-    letter-spacing:.15em;
-  }
-
-  .grid-btn{
-    padding:14px 8px; background:rgba(0,20,30,.55);
-    border:1.5px solid rgba(0,229,255,.35);
-    color:#9ad8e8; font:inherit; font-size:9.5px; letter-spacing:.12em;
-    border-radius:6px; cursor:pointer; text-align:center;
-    transition:all .1s ease;
     position:relative;
-    touch-action: manipulation;
-    min-height: 48px;
-    display: flex; align-items: center; justify-content: center;
+    background:rgba(12, 16, 26, 0.9);
+    border:1px solid rgba(0,240,255,0.35);
+    color:#89d4e6;
+    font:inherit;
+    padding:6px 2px;
+    cursor:pointer;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    clip-path:polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+    transition:transform .06s ease, background .1s ease;
+    touch-action:manipulation;
   }
-  .grid-btn:active{ background:rgba(0,229,255,.24); color:#fff;
-                    box-shadow:0 0 16px rgba(0,229,255,.55), inset 0 0 10px rgba(0,229,255,.2); }
-  .grid-btn.on{ background:rgba(0,229,255,.18); border-color:#00e5ff; color:#fff;
-                box-shadow:0 0 14px rgba(0,229,255,.45); }
-  .grid-btn.pink{ border-color:rgba(255,77,157,.4); color:#ffb9d8; }
-  .grid-btn.pink:active{ background:rgba(255,77,157,.24); color:#fff;
-                         box-shadow:0 0 16px rgba(255,77,157,.55), inset 0 0 10px rgba(255,77,157,.2); }
-  .grid-btn.pink.on{ background:rgba(255,77,157,.18); border-color:#ff4d9d; color:#fff;
-                     box-shadow:0 0 14px rgba(255,77,157,.45); }
-  .grid-btn.warn{ border-color:rgba(255,94,126,.45); color:#ff9eb3; }
-  .grid-btn.warn:active{ background:rgba(255,94,126,.28); color:#fff; box-shadow:0 0 14px rgba(255,94,126,.55); }
-  .grid-btn.warn.on{ background:rgba(255,94,126,.2); border-color:#ff5e7e; color:#fff;
-                     box-shadow:0 0 14px rgba(255,94,126,.5); }
+  .mode-btn .num{
+    font-size:8px; font-weight:900; color:var(--pk); letter-spacing:.1em; line-height:1;
+  }
+  .mode-btn .lbl{
+    font-size:10px; font-weight:800; letter-spacing:.1em; margin-top:2px;
+  }
+  .mode-btn.active{
+    background:var(--cy);
+    border-color:#fff;
+    color:#000;
+    box-shadow:0 0 14px rgba(0,240,255,0.6);
+  }
+  .mode-btn.active .num{ color:#000; }
 
-  .grid-2{ display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  /* SLIDERS BANK (0% - 100%) */
+  .sp-sliders{
+    display:flex;
+    flex-direction:column;
+    gap:5px;
+    background:rgba(10, 12, 18, 0.85);
+    border:1px solid rgba(255,0,85,0.3);
+    padding:6px 8px;
+    clip-path:polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+  }
+  .sp-slider-row{
+    display:grid;
+    grid-template-columns:54px 1fr 40px;
+    align-items:center;
+    gap:8px;
+    height:24px;
+  }
+  .sp-sl-name{
+    font-size:9px; font-weight:800; letter-spacing:.14em; color:#fff;
+    white-space:nowrap;
+  }
+  .sp-sl-name i{
+    font-style:normal; color:var(--pk); margin-right:2px;
+  }
+  .sp-sl-val{
+    font-size:10px; font-weight:900; letter-spacing:.08em;
+    color:var(--yl); text-align:right;
+    font-variant-numeric:tabular-nums;
+  }
 
-  .ctrl-spacer{ height:4px; }
+  /* CUSTOM CYBER-PUNK RANGE SLIDER */
+  .sp-range{
+    -webkit-appearance:none; appearance:none;
+    width:100%; height:22px; background:transparent;
+    cursor:pointer; touch-action:none;
+  }
+  .sp-range:focus{ outline:none; }
+  .sp-range::-webkit-slider-runnable-track{
+    width:100%; height:8px;
+    background:linear-gradient(90deg, var(--pk) 0%, var(--cy) var(--pct, 50%), rgba(255,255,255,0.12) var(--pct, 50%));
+    border:1px solid rgba(255,255,255,0.25);
+    clip-path:polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+  }
+  .sp-range::-webkit-slider-thumb{
+    -webkit-appearance:none; appearance:none;
+    width:16px; height:20px; margin-top:-7px;
+    background:#fff;
+    border:2px solid var(--pk);
+    box-shadow:0 0 10px var(--cy);
+    clip-path:polygon(3px 0, 100% 0, calc(100% - 3px) 100%, 0 100%);
+  }
+  .sp-range.pink-track::-webkit-slider-thumb{
+    border-color:var(--cy);
+    box-shadow:0 0 10px var(--pk);
+  }
+
+  /* TACTICAL ACTION MATRIX */
+  .sp-matrix{
+    flex:1 1 auto;
+    display:grid;
+    grid-template-columns:repeat(3, 1fr);
+    grid-auto-rows:1fr;
+    gap:5px;
+    min-height:0;
+  }
+
+  .punk-btn{
+    position:relative;
+    background:rgba(13, 16, 25, 0.92);
+    border:1px solid rgba(0,240,255,0.38);
+    color:#cceeff;
+    font:inherit;
+    font-size:9.5px;
+    font-weight:800;
+    letter-spacing:.12em;
+    padding:4px 3px;
+    cursor:pointer;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    line-height:1.15;
+    clip-path:polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+    transition:transform .05s ease, background .1s ease, box-shadow .1s ease;
+    touch-action:manipulation;
+    overflow:hidden;
+  }
+  .punk-btn small{
+    display:block;
+    font-size:7px;
+    font-weight:700;
+    letter-spacing:.18em;
+    opacity:.6;
+    margin-top:2px;
+  }
+  .punk-btn:active{
+    transform:scale(0.96);
+    background:rgba(0,240,255,0.28);
+    color:#fff;
+  }
+
+  /* BUTTON VARIANTS */
+  .punk-btn.on{
+    background:rgba(0,240,255,0.22);
+    border-color:var(--cy);
+    color:#fff;
+    box-shadow:inset 0 0 12px rgba(0,240,255,0.35), 0 0 10px rgba(0,240,255,0.3);
+  }
+  .punk-btn.on::after{
+    content:''; position:absolute; top:0; right:0; width:8px; height:8px;
+    background:var(--cy);
+  }
+
+  .punk-btn.pk{
+    border-color:rgba(255,0,85,0.55);
+    color:#ff9ec0;
+  }
+  .punk-btn.pk:active, .punk-btn.pk.on{
+    background:var(--pk);
+    border-color:#fff;
+    color:#fff;
+    box-shadow:0 0 14px rgba(255,0,85,0.65);
+  }
+
+  .punk-btn.yl{
+    border-color:rgba(255,230,0,0.5);
+    color:#fff280;
+  }
+  .punk-btn.yl:active, .punk-btn.yl.on{
+    background:var(--yl);
+    border-color:#fff;
+    color:#000;
+    box-shadow:0 0 14px rgba(255,230,0,0.6);
+  }
+  .punk-btn.yl.on small{ color:#000; opacity:.8; }
+
+  .punk-btn.impulse-hero{
+    grid-column:span 2;
+    background:linear-gradient(135deg, rgba(255,0,85,0.28) 0%, rgba(12,16,25,0.95) 100%);
+    border:1.5px solid var(--pk);
+    color:#fff;
+    font-size:11px;
+    letter-spacing:.2em;
+    box-shadow:inset 0 0 14px rgba(255,0,85,0.25);
+  }
+  .punk-btn.impulse-hero:active{
+    background:var(--pk);
+    box-shadow:0 0 22px var(--pk);
+  }
+
+  /* =========================================================
+     LANDSCAPE ADAPTATION (SIDE-BY-SIDE DUAL DECK)
+     ========================================================= */
+  @media (orientation: landscape) and (max-height: 540px) {
+    #controllerUI{
+      padding:
+        calc(env(safe-area-inset-top,0px) + 4px)
+        calc(env(safe-area-inset-right,0px) + 8px)
+        calc(env(safe-area-inset-bottom,0px) + 4px)
+        calc(env(safe-area-inset-left,0px) + 8px);
+      gap:4px;
+    }
+    .sp-head{ padding:3px 10px; }
+    .sp-workspace{
+      flex-direction:row;
+      gap:8px;
+    }
+    .sp-col-left{
+      flex:0 0 48%;
+      justify-content:space-between;
+      gap:4px;
+    }
+    .sp-col-right{
+      flex:1 1 52%;
+      gap:4px;
+    }
+    .mode-btn{ padding:4px 1px; }
+    .mode-btn .lbl{ font-size:9px; }
+    .sp-sliders{
+      flex:1 1 auto;
+      justify-content:space-around;
+      padding:4px 8px;
+      gap:2px;
+    }
+    .sp-slider-row{
+      height:20px;
+      grid-template-columns:48px 1fr 36px;
+      gap:6px;
+    }
+    .sp-matrix{
+      grid-template-columns:repeat(3, 1fr);
+      gap:4px;
+    }
+    .punk-btn{ font-size:8.5px; padding:2px; }
+    .punk-btn small{ display:none; }
+    .punk-btn.impulse-hero{ font-size:10px; }
+  }
+
+  /* SMALL SCREENS TWEAK */
+  @media (max-height: 640px) and (orientation: portrait) {
+    .sp-sliders{ padding:4px 7px; gap:3px; }
+    .sp-slider-row{ height:21px; }
+    .mode-btn{ padding:5px 2px; }
+    .punk-btn{ font-size:9px; }
+    .punk-btn small{ display:none; }
+  }
 
   #errorBanner{
     position:fixed; top:50%; left:50%; transform:translate(-50%,-50%);
@@ -265,13 +512,6 @@
     transition:all .15s ease;
   }
   #errorBanner button:hover{ background:rgba(0,229,255,.16); color:#fff; }
-
-  @media (max-width:420px){
-    .grid-btn{ font-size:9px; padding:12px 6px; }
-    .mode-btn{ font-size:8px; padding:10px 2px; }
-    .ctrl-head{ font-size:8px; }
-    #hostToast{ font-size: 12px; padding: 16px 24px; bottom: 90px; }
-  }
 </style>
 </head>
 <body class="role-none">
@@ -354,90 +594,132 @@
   <button class="mini-link" onclick="backToLanding()">← VOLVER</button>
 </div>
 
-<!-- ============ CONTROLLER UI ============ -->
+<!-- ============ SHIBUYA PUNK CONTROLLER UI ============ -->
 <div id="controllerUI">
-  <div class="ctrl-head">
-    <span><span class="dot" id="ctrlDot"></span>SALA <b id="ctrlRoom">------</b></span>
-    <span id="ctrlModeLabel">PARTÍCULAS</span>
+  <div class="sp-head">
+    <div class="sp-brand">
+      <span class="sp-dot" id="ctrlDot"></span>
+      <span>SHIBUYA//DECK</span>
+      <span class="sp-room-tag" id="ctrlRoom">------</span>
+    </div>
+    <div class="sp-mode-readout" id="ctrlModeLabel">PARTÍCULAS</div>
   </div>
 
-  <div class="ctrl-section">
-    <div class="ctrl-section-title">MODO VISUAL</div>
-    <div class="mode-row">
-      <button class="mode-btn" data-mode="0"><span class="num">1</span>PART</button>
-      <button class="mode-btn" data-mode="1"><span class="num">2</span>CONT</button>
-      <button class="mode-btn" data-mode="2"><span class="num">3</span>FLOW</button>
-      <button class="mode-btn" data-mode="3"><span class="num">4</span>TUNL</button>
-      <button class="mode-btn" data-mode="4"><span class="num">5</span>SPEC</button>
-    </div>
-  </div>
+  <div class="sp-workspace">
+    <!-- LEFT / TOP DECK: MODES + 0-100% SLIDERS -->
+    <div class="sp-col-left">
+      <div class="sp-tag"><span>01 // ENGINE MODE</span><span>CH_SEL</span></div>
+      <div class="sp-modes">
+        <button class="mode-btn" data-mode="0"><span class="num">01</span><span class="lbl">PART</span></button>
+        <button class="mode-btn" data-mode="1"><span class="num">02</span><span class="lbl">CONT</span></button>
+        <button class="mode-btn" data-mode="2"><span class="num">03</span><span class="lbl">FLOW</span></button>
+        <button class="mode-btn" data-mode="3"><span class="num">04</span><span class="lbl">TUNL</span></button>
+        <button class="mode-btn" data-mode="4"><span class="num">05</span><span class="lbl">SPEC</span></button>
+      </div>
 
-  <div class="ctrl-section">
-    <div class="ctrl-section-title">PARÁMETROS</div>
-    <div class="pm-row">
-      <span class="pm-label">n</span>
-      <div class="pm-val" id="val-n">3.0</div>
-      <span class="pm-label">m</span>
-      <div class="pm-val" id="val-m">5.0</div>
+      <div class="sp-tag"><span>02 // MODULATION MATRIX</span><span>0-100%</span></div>
+      <div class="sp-sliders">
+        <div class="sp-slider-row">
+          <span class="sp-sl-name"><i>//</i>FREQ N</span>
+          <input type="range" class="sp-range" id="sl-n" data-slider="n" min="0" max="100" value="13" />
+          <span class="sp-sl-val" id="val-sl-n">13%</span>
+        </div>
+        <div class="sp-slider-row">
+          <span class="sp-sl-name"><i>//</i>FREQ M</span>
+          <input type="range" class="sp-range pink-track" id="sl-m" data-slider="m" min="0" max="100" value="27" />
+          <span class="sp-sl-val" id="val-sl-m">27%</span>
+        </div>
+        <div class="sp-slider-row">
+          <span class="sp-sl-name"><i>//</i>GAIN</span>
+          <input type="range" class="sp-range" id="sl-gain" data-slider="gain" min="0" max="100" value="28" />
+          <span class="sp-sl-val" id="val-sl-gain">28%</span>
+        </div>
+        <div class="sp-slider-row">
+          <span class="sp-sl-name"><i>//</i>DENS</span>
+          <input type="range" class="sp-range pink-track" id="sl-part" data-slider="particles" min="0" max="100" value="19" />
+          <span class="sp-sl-val" id="val-sl-part">19%</span>
+        </div>
+        <div class="sp-slider-row">
+          <span class="sp-sl-name"><i>//</i>TRAIL</span>
+          <input type="range" class="sp-range" id="sl-trail" data-slider="trail" min="0" max="100" value="27" />
+          <span class="sp-sl-val" id="val-sl-trail">27%</span>
+        </div>
+      </div>
     </div>
-    <div class="grid-2">
-      <button class="grid-btn" data-act="n-down">n −</button>
-      <button class="grid-btn" data-act="n-up">n +</button>
-      <button class="grid-btn" data-act="m-down">m −</button>
-      <button class="grid-btn" data-act="m-up">m +</button>
-    </div>
-  </div>
 
-  <div class="ctrl-section">
-    <div class="ctrl-section-title">EFECTOS</div>
-    <div class="grid-2">
-      <button class="grid-btn pink" data-act="impulse">⚡ IMPULSO</button>
-      <button class="grid-btn" id="btn-zoom" data-act="zoom">ZOOM · FILL</button>
-      <button class="grid-btn" id="btn-auto" data-act="auto">AUTO</button>
-      <button class="grid-btn" id="btn-shape" data-act="shape">FORMA · RECT</button>
-      <button class="grid-btn" id="btn-bloom" data-act="bloom">BLOOM</button>
-      <button class="grid-btn" id="btn-kal" data-act="kaleido">KAL · OFF</button>
-      <button class="grid-btn pink" id="btn-beatfx" data-act="beatfx">BEAT FX</button>
-      <button class="grid-btn warn" id="btn-pause" data-act="pause">⏸ PAUSA</button>
-    </div>
-  </div>
+    <!-- RIGHT / BOTTOM DECK: TACTICAL SWITCH MATRIX -->
+    <div class="sp-col-right">
+      <div class="sp-tag"><span>03 // TRIGGER & FX PADS</span><span>LIVE_IO</span></div>
+      <div class="sp-matrix">
+        <button class="punk-btn impulse-hero" data-act="impulse">
+          ⚡ IMPULSE BURST
+          <small>SHOCKWAVE TRIGGER</small>
+        </button>
+        <button class="punk-btn pk" data-act="random">
+          🎲 RANDOM
+          <small>CHAOS SEED</small>
+        </button>
 
-  <div class="ctrl-section">
-    <div class="ctrl-section-title">AUDIO Y PALETA</div>
-    <div class="grid-2">
-      <button class="grid-btn" id="btn-mic" data-act="mic">🎤 MIC OFF</button>
-      <button class="grid-btn" data-act="palette">PALETA ▸</button>
-      <button class="grid-btn" data-act="gain-up">GAIN +</button>
-      <button class="grid-btn" data-act="gain-down">GAIN −</button>
-    </div>
-  </div>
+        <button class="punk-btn" id="btn-auto" data-act="auto">
+          AUTO MORPH
+          <small>DRIFT</small>
+        </button>
+        <button class="punk-btn" id="btn-shape" data-act="shape">
+          RECT
+          <small>GEOMETRY</small>
+        </button>
+        <button class="punk-btn" id="btn-zoom" data-act="zoom">
+          FILL
+          <small>VIEWPORT</small>
+        </button>
 
-  <div class="ctrl-section">
-    <div class="ctrl-section-title">PARTÍCULAS Y ESTILO</div>
-    <div class="grid-2">
-      <button class="grid-btn" data-act="trail">ESTELA ▸</button>
-      <button class="grid-btn warn" data-act="reset">RESET</button>
-      <button class="grid-btn" data-act="particles-up">PART +</button>
-      <button class="grid-btn" data-act="particles-down">PART −</button>
-    </div>
-  </div>
+        <button class="punk-btn" id="btn-bloom" data-act="bloom">
+          BLOOM
+          <small>GLOW FX</small>
+        </button>
+        <button class="punk-btn" id="btn-kal" data-act="kaleido">
+          KAL · OFF
+          <small>MIRROR</small>
+        </button>
+        <button class="punk-btn pk" id="btn-beatfx" data-act="beatfx">
+          BEAT FX
+          <small>STROBE/RGB</small>
+        </button>
 
-  <div class="ctrl-section">
-    <div class="ctrl-section-title">SISTEMA</div>
-    <div class="grid-2">
-      <button class="grid-btn" id="btn-hud" data-act="hud">HUD ON</button>
-      <button class="grid-btn" data-act="screenshot">📷 CAPTURA</button>
-      <button class="grid-btn" data-act="fullscreen">⛶ PANTALLA</button>
-      <button class="grid-btn pink" data-act="random">RANDOM</button>
+        <button class="punk-btn yl" id="btn-palette" data-act="palette">
+          PALETA ▸
+          <small>COLOR LUT</small>
+        </button>
+        <button class="punk-btn" id="btn-mic" data-act="mic">
+          🎤 MIC OFF
+          <small>AUDIO IN</small>
+        </button>
+        <button class="punk-btn yl" id="btn-pause" data-act="pause">
+          ⏸ PAUSA
+          <small>FREEZE</small>
+        </button>
+
+        <button class="punk-btn" id="btn-hud" data-act="hud">
+          HUD ON
+          <small>OVERLAY</small>
+        </button>
+        <button class="punk-btn" data-act="screenshot">
+          📷 SNAP
+          <small>PNG DUMP</small>
+        </button>
+        <button class="punk-btn pk" data-act="reset">
+          ↺ RESET
+          <small>DEFAULT</small>
+        </button>
+      </div>
     </div>
   </div>
-  <div class="ctrl-spacer"></div>
 </div>
 
 <!-- ============ ERROR BANNER ============ -->
 <div id="errorBanner">
   <h3 id="errTitle">CONEXIÓN PERDIDA</h3>
-  <p id="errText">El host se desconectó o la sala ya no existe.</p>
+  <p id="errText">El host se desconectó o la sala ya no está disponible.</p>
   <button onclick="dismissErrorAndHome()">ACEPTAR</button>
 </div>
 
@@ -1476,8 +1758,12 @@ function handleDisconnect() {
 }
 
 /* =========================================================
-   ACTION DISPATCHER
+   ACTION DISPATCHER (INCLUYE SLIDERS 0 - 100%)
    ========================================================= */
+function clampPct(v) {
+  return Math.max(0, Math.min(100, Number(v) || 0)) / 100;
+}
+
 function handleAction(act, val) {
   switch (act) {
     case 'mode':       setMode(typeof val === 'number' ? val : 0); break;
@@ -1485,6 +1771,36 @@ function handleAction(act, val) {
     case 'n-down':     S.nT = Math.max(1,  Math.round(S.nT) - 1); break;
     case 'm-up':       S.mT = Math.min(16, Math.round(S.mT) + 1); break;
     case 'm-down':     S.mT = Math.max(1,  Math.round(S.mT) - 1); break;
+
+    /* Mapeo directo de porcentajes 0..100 */
+    case 'set-n-pct':  {
+      const t = clampPct(val);
+      S.nT = +(1 + t * 15).toFixed(2);
+      if (!S.auto) S.n = S.nT;
+      break;
+    }
+    case 'set-m-pct':  {
+      const t = clampPct(val);
+      S.mT = +(1 + t * 15).toFixed(2);
+      if (!S.auto) S.m = S.mT;
+      break;
+    }
+    case 'set-gain-pct': {
+      const t = clampPct(val);
+      masterGain = +(0.3 + t * 3.7).toFixed(2);
+      break;
+    }
+    case 'set-particles-pct': {
+      const t = clampPct(val);
+      S.count = Math.round(500 + t * (MAXN - 500));
+      break;
+    }
+    case 'set-trail-pct': {
+      const t = clampPct(val);
+      S.trail = +(0.04 + t * 0.34).toFixed(3);
+      break;
+    }
+
     case 'impulse':    burst(); break;
     case 'zoom':       zoomMode = zoomMode === 'fill' ? 'fit' : 'fill'; updateScale(); break;
     case 'auto':       S.auto = !S.auto; break;
@@ -1663,7 +1979,7 @@ function resetAll() {
 }
 
 /* =========================================================
-   FULLSCREEN (con toast clickeable para el host)
+   FULLSCREEN
    ========================================================= */
 let pendingFullscreen = false;
 let hostToastTimer = null;
@@ -1715,13 +2031,12 @@ function toggleFullscreen() {
   }
 }
 
-// Dismiss toast on successful fullscreen (any path)
 document.addEventListener('fullscreenchange', () => {
   if (document.fullscreenElement) hideHostToast();
 });
 
 /* =========================================================
-   TOGGLE HUD (incluye roomBadge en el host)
+   TOGGLE HUD
    ========================================================= */
 function toggleHUD() {
   S.hud = !S.hud;
@@ -1729,7 +2044,6 @@ function toggleHUD() {
   document.querySelectorAll('.ui').forEach(el => {
     el.classList.toggle('hidden', !S.hud);
   });
-  // HOST: el badge de sala también sigue al HUD (visual limpio en show)
   if (MP.role === 'host') {
     document.getElementById('roomBadge').classList.toggle('hidden', !S.hud);
   }
@@ -1781,9 +2095,24 @@ window.addEventListener('keydown', (e) => {
 }, { passive: false });
 
 /* =========================================================
-   CONTROLLER UI (TOUCH)
+   CONTROLLER UI (TOUCH + SLIDERS 0-100%)
    ========================================================= */
+let controllerInitialized = false;
+const activeSliders = new Set();
+
+function paintSliderVisual(inputEl, pct) {
+  const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+  inputEl.value = clamped;
+  inputEl.style.setProperty('--pct', clamped + '%');
+  const valLabel = document.getElementById('val-' + inputEl.id);
+  if (valLabel) valLabel.textContent = clamped + '%';
+}
+
 function setupControllerUI() {
+  if (controllerInitialized) return;
+  controllerInitialized = true;
+
+  // Mode buttons
   document.querySelectorAll('.mode-btn').forEach(btn => {
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -1793,26 +2122,43 @@ function setupControllerUI() {
     });
   });
 
-  document.querySelectorAll('.grid-btn').forEach(btn => {
+  // Tactical buttons
+  document.querySelectorAll('.punk-btn').forEach(btn => {
     const act = btn.dataset.act;
-    let repeatTimer = null;
-    const holdActions = ['n-up','n-down','m-up','m-down','particles-up','particles-down','gain-up','gain-down'];
-
-    const fire = () => MP.send({ type: 'CMD', act });
-
+    if (!act) return;
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      fire();
-      if (holdActions.includes(act)) {
-        repeatTimer = setInterval(fire, 110);
-      }
+      MP.send({ type: 'CMD', act });
     });
-    const stop = () => {
-      if (repeatTimer) { clearInterval(repeatTimer); repeatTimer = null; }
+  });
+
+  // 0-100% Sliders with throttled network transmission
+  document.querySelectorAll('.sp-range').forEach(sl => {
+    const key = sl.dataset.slider;
+    const actName = 'set-' + key + '-pct';
+    let lastSend = 0;
+
+    const sendVal = (force) => {
+      const pct = parseInt(sl.value, 10);
+      paintSliderVisual(sl, pct);
+      const now = performance.now();
+      if (force || now - lastSend > 32) {
+        lastSend = now;
+        MP.send({ type: 'CMD', act: actName, val: pct });
+      }
     };
-    btn.addEventListener('pointerup', stop);
-    btn.addEventListener('pointerleave', stop);
-    btn.addEventListener('pointercancel', stop);
+
+    sl.addEventListener('pointerdown', () => activeSliders.add(sl.id));
+    sl.addEventListener('input', () => sendVal(false));
+    const release = () => {
+      if (activeSliders.has(sl.id)) {
+        activeSliders.delete(sl.id);
+        sendVal(true);
+      }
+    };
+    sl.addEventListener('pointerup', release);
+    sl.addEventListener('pointercancel', release);
+    sl.addEventListener('change', release);
   });
 }
 
@@ -1824,19 +2170,40 @@ function highlightMode(m) {
   if (el) el.textContent = MODE_NAMES[m] || '—';
 }
 
+function setBtnLabel(id, mainText, subText) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.innerHTML = mainText + (subText ? '<small>' + subText + '</small>' : '');
+}
+
 function updateControllerLabels() {
   highlightMode(S.mode);
 
-  const nEl = document.getElementById('val-n');
-  const mEl = document.getElementById('val-m');
-  if (nEl) nEl.textContent = S.n.toFixed(1);
-  if (mEl) mEl.textContent = S.m.toFixed(1);
+  // Sync 0-100% sliders from state (unless user is actively dragging that slider)
+  const slN = document.getElementById('sl-n');
+  if (slN && !activeSliders.has('sl-n')) {
+    paintSliderVisual(slN, ((S.n - 1) / 15) * 100);
+  }
+  const slM = document.getElementById('sl-m');
+  if (slM && !activeSliders.has('sl-m')) {
+    paintSliderVisual(slM, ((S.m - 1) / 15) * 100);
+  }
+  const slGain = document.getElementById('sl-gain');
+  if (slGain && !activeSliders.has('sl-gain')) {
+    paintSliderVisual(slGain, ((masterGain - 0.3) / 3.7) * 100);
+  }
+  const slPart = document.getElementById('sl-part');
+  if (slPart && !activeSliders.has('sl-part')) {
+    paintSliderVisual(slPart, ((S.count - 500) / (MAXN - 500)) * 100);
+  }
+  const slTrail = document.getElementById('sl-trail');
+  if (slTrail && !activeSliders.has('sl-trail')) {
+    paintSliderVisual(slTrail, ((S.trail - 0.04) / 0.34) * 100);
+  }
 
-  const zoomBtn = document.getElementById('btn-zoom');
-  if (zoomBtn) zoomBtn.textContent = 'ZOOM · ' + zoomMode.toUpperCase();
-
-  const shapeBtn = document.getElementById('btn-shape');
-  if (shapeBtn) shapeBtn.textContent = 'FORMA · ' + (S.shape === 'rect' ? 'RECT' : 'RADIAL');
+  // Sync tactical pads
+  setBtnLabel('btn-zoom', zoomMode.toUpperCase(), 'VIEWPORT');
+  setBtnLabel('btn-shape', S.shape === 'rect' ? 'RECT' : 'RADIAL', 'GEOMETRY');
 
   const autoBtn = document.getElementById('btn-auto');
   if (autoBtn) autoBtn.classList.toggle('on', S.auto);
@@ -1846,28 +2213,30 @@ function updateControllerLabels() {
 
   const kalBtn = document.getElementById('btn-kal');
   if (kalBtn) {
-    kalBtn.textContent = 'KAL · ' + (S.kSegments > 0 ? S.kSegments : 'OFF');
+    setBtnLabel('btn-kal', 'KAL · ' + (S.kSegments > 0 ? S.kSegments : 'OFF'), 'MIRROR');
     kalBtn.classList.toggle('on', S.kSegments > 0);
   }
 
   const fxBtn = document.getElementById('btn-beatfx');
   if (fxBtn) fxBtn.classList.toggle('on', S.beatFx);
 
+  setBtnLabel('btn-palette', PALETTES[S.palette].name, 'COLOR LUT');
+
   const pauseBtn = document.getElementById('btn-pause');
   if (pauseBtn) {
-    pauseBtn.textContent = S.paused ? '▶ REANUDAR' : '⏸ PAUSA';
+    setBtnLabel('btn-pause', S.paused ? '▶ LIVE' : '⏸ PAUSA', 'FREEZE');
     pauseBtn.classList.toggle('on', S.paused);
   }
 
   const micBtn = document.getElementById('btn-mic');
   if (micBtn) {
-    micBtn.textContent = (audioMode === 'mic') ? '🎤 MIC ON' : '🎤 MIC OFF';
+    setBtnLabel('btn-mic', (audioMode === 'mic') ? '🎤 MIC ON' : '🎤 MIC OFF', 'AUDIO IN');
     micBtn.classList.toggle('on', audioMode === 'mic');
   }
 
   const hudBtn = document.getElementById('btn-hud');
   if (hudBtn) {
-    hudBtn.textContent = S.hud ? 'HUD ON' : 'HUD OFF';
+    setBtnLabel('btn-hud', S.hud ? 'HUD ON' : 'HUD OFF', 'OVERLAY');
     hudBtn.classList.toggle('on', S.hud);
   }
 }
@@ -1911,9 +2280,10 @@ function showRoomBadge(code, roleLabel) {
   const rb = document.getElementById('roomBadge');
   document.getElementById('rb-code').textContent = code || '------';
   document.getElementById('rb-role').textContent = roleLabel || '';
-  // HOST: respeta el estado del HUD. VIEWER/CONTROLLER: siempre visible.
   if (MP.role === 'host') {
     rb.classList.toggle('hidden', !S.hud);
+  } else if (MP.role === 'controller') {
+    rb.classList.add('hidden');
   } else {
     rb.classList.remove('hidden');
   }
@@ -1926,6 +2296,9 @@ function updateRoomBadgeStatus() {
   if (MP.role === 'host') online = MP.connections.length > 0;
   else if (MP.role === 'controller' || MP.role === 'viewer') online = MP.connected;
   dot.classList.toggle('online', online);
+
+  const ctrlDot = document.getElementById('ctrlDot');
+  if (ctrlDot && MP.role === 'controller') ctrlDot.classList.toggle('online', online);
 }
 
 /* =========================================================
@@ -1962,8 +2335,6 @@ function submitJoin() {
       showScreen(null);
       showRoomBadge(code, 'CONTROL');
       document.getElementById('ctrlRoom').textContent = code;
-      const dot = document.getElementById('ctrlDot');
-      if (dot) dot.classList.add('online');
       updateControllerLabels();
       setupControllerUI();
     } else {
